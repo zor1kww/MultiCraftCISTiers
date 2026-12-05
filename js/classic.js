@@ -686,6 +686,16 @@ function isQualificationDuel(d) {
     return (!before || before === 'Unranked') && !!after && after !== 'Unranked';
 }
 
+// Повышение ранга: первый ранг (квалификация) или полученный тир выше прежнего.
+// Для сравнения учитываем и MT-ранги: HT1 > MT1 > LT1 > HT2 > MT2 > LT2 > ...
+const DUEL_RANK_ORDER = ['HT1', 'MT1', 'LT1', 'HT2', 'MT2', 'LT2', 'HT3', 'MT3', 'LT3', 'HT4', 'MT4', 'LT4', 'HT5', 'MT5', 'LT5'];
+function isPromotionDuel(d) {
+    if (isQualificationDuel(d)) return true;
+    const before = DUEL_RANK_ORDER.indexOf(cleanDuelTier(d.tierBefore));
+    const after = DUEL_RANK_ORDER.indexOf(cleanDuelTier(d.tierAfter));
+    return before !== -1 && after !== -1 && after < before;
+}
+
 // Высокий результат: полученный тир HT3 и выше (HT3, LT2, HT2, LT1, HT1) -
 // тот же порог, что RETIRED_ELIGIBLE_TIERS.
 function isHighResultDuel(d) {
@@ -713,6 +723,10 @@ function renderGlobalDuels() {
         duels = duels.filter(d => subKits.includes(d.kit));
     } else if (kitFilter !== 'all') {
         duels = duels.filter(d => d.kit === kitFilter);
+    }
+    const promoToggle = document.getElementById('duelsPromoToggle');
+    if (promoToggle && promoToggle.checked) {
+        duels = duels.filter(isPromotionDuel);
     }
     const qualToggle = document.getElementById('duelsQualToggle');
     const highToggle = document.getElementById('duelsHighToggle');
@@ -859,6 +873,7 @@ return {
     hasAnyRetiredKit,
     getTierBadge,
     normalizeDuelEntry,
-    collectGlobalDuels
+    collectGlobalDuels,
+    renderGlobalDuels
 };
 })();
