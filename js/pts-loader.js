@@ -59,7 +59,8 @@
             loadedAt = Date.now();
             if (changed || !loaded) {
                 loaded = true;
-                window.PTS.setPlayers(data.players);   // перерисует рейтинг, дуэли и главную
+                window.PTS.setPlayers(data.players);   // перерисует рейтинг и главную
+                if (typeof window.PTS.renderGlobalDuels === 'function') window.PTS.renderGlobalDuels();   // вкладка "Дуэли"
             }
             return true;
         } catch (e) {
