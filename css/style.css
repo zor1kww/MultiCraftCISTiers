@@ -2368,3 +2368,7 @@ body:not(.skin-ready) .skin-img { opacity: 0; }
 .chips-wrap .chip { height: 40px; }
 .sheet-done { height: 48px; border-radius: var(--ctl-r); padding: 0; }
 .toggle-row { min-height: 48px; }
+
+/* Вкладка "Дуэли": переключатель "Только повышения рангов" */
+.duels-promo-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-main); cursor: pointer; margin-bottom: 4px; }
+.duels-promo-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
