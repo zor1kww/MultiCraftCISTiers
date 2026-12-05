@@ -830,7 +830,7 @@ function showTab(tabId) {
 // МАРШРУТЫ: адрес после # -> экран. Работает кнопка "Назад" браузера.
 // "" - главная, #rating - рейтинг, #duels, #start, #info - разделы
 // ==========================================
-const ROUTE_TO_TAB = { '': 'mainPage', kits: 'boardTab', games: 'boardTab', rating: 'boardTab', duels: 'mainPage', start: 'testingTab', info: 'otherInfoTab' };
+const ROUTE_TO_TAB = { '': 'mainPage', kits: 'boardTab', games: 'boardTab', rating: 'boardTab', duels: 'duelsTab', start: 'testingTab', info: 'otherInfoTab' };
 const TAB_TO_ROUTE = { mainPage: '', boardTab: 'kits', duelsTab: 'duels', testingTab: 'start', otherInfoTab: 'info' };
 
 function currentRoute() {
@@ -1087,6 +1087,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Поиск во вкладке "Дуэли"
     const duelsSearchInput = document.getElementById('duelsSearchInput');
     if (duelsSearchInput) duelsSearchInput.addEventListener('input', renderGlobalDuels);
+    const duelsPromoToggle = document.getElementById('duelsPromoToggle');
+    if (duelsPromoToggle) duelsPromoToggle.addEventListener('change', renderGlobalDuels);
 
     // Первичный запуск отрисовки
     initSite();
@@ -1267,82 +1269,10 @@ function collectGlobalDuels() {
     });
 }
 
-// Рендер вкладки "Дуэли": поиск по игроку/сопернику, фильтр по киту,
-// в строке видны оба участника и изменение Elo у каждого.
+// Вкладка "Дуэли": результаты тиртестов (повышения рангов на китах) из данных PTS.
+// Саму отрисовку делает модуль PTS (classic.js).
 function renderGlobalDuels() {
-    const container = document.getElementById('globalDuelsList');
-    if (!container) return;
-
-    if (typeof eloPlayers === 'undefined' || !Array.isArray(eloPlayers)) {
-        container.innerHTML = loadStatusHTML();
-        return;
-    }
-
-    const searchInput = document.getElementById('duelsSearchInput');
-    const search = (searchInput ? searchInput.value : '').trim().toLowerCase();
-    const kitFilter = window.currentDuelsKitFilter || 'all';
-
-    let duels = collectGlobalDuels();
-
-    if (kitFilter === 'main-all') {
-        const mainKits = (typeof maintiers !== 'undefined') ? maintiers : [];
-        duels = duels.filter(d => mainKits.includes(d.kit));
-    } else if (kitFilter === 'sub-all') {
-        const subKits = (typeof subtiers !== 'undefined') ? subtiers : [];
-        duels = duels.filter(d => subKits.includes(d.kit));
-    } else if (kitFilter !== 'all') {
-        duels = duels.filter(d => d.kit === kitFilter);
-    }
-
-    if (search) {
-        duels = duels.filter(d =>
-            d.winnerName.toLowerCase().includes(search) ||
-            d.loserName.toLowerCase().includes(search)
-        );
-    }
-
-    duels.sort((a, b) => duelSortKey(b).localeCompare(duelSortKey(a)));
-
-    if (duels.length === 0) {
-        container.innerHTML = `<p class="duels-empty">Дуэли не найдены.</p>`;
-        return;
-    }
-
-    const total = duels.length;
-    const shown = duels.slice(0, GLOBAL_DUELS_LIMIT);
-
-    const sideLine = (name, side) => `<div class="duel-elo-line">
-            <span class="duel-elo-who" ${profileOnClick(name)}>${escapeHTML(name)}</span>
-            ${side ? buildEloChangeHTML(side.eloBefore, side.eloAfter, side.delta) : ''}
-        </div>`;
-
-    let html = shown.map(d => {
-        const timeoutHTML = d.endReason === 'timeout'
-            ? `<div class="duel-note">Автопоражение: проигравший не вернулся на сервер за 3 минуты</div>`
-            : '';
-
-        return `<div class="duel-row duel-win">
-            <div class="duel-row-top">
-                ${buildKitHTML(d.kit)}
-                <span class="duel-date">${formatDuelTime(d)}</span>
-            </div>
-            <div class="duel-row-main">
-                <span class="duel-opponent-name" ${profileOnClick(d.winnerName)}>${escapeHTML(d.winnerName)}</span>
-                <span class="duel-vs">победил</span>
-                <span class="duel-opponent-name" ${profileOnClick(d.loserName)}>${escapeHTML(d.loserName)}</span>
-            </div>
-            <div class="duel-elo-lines">
-                ${sideLine(d.winnerName, d.winnerSide)}
-                ${sideLine(d.loserName, d.loserSide)}
-            </div>
-            ${timeoutHTML}
-        </div>`;
-    }).join('');
-
-    if (total > shown.length) {
-        html += `<p class="duels-empty">Показаны последние ${shown.length} из ${total} дуэлей. Уточните поиск или кит, чтобы увидеть остальные.</p>`;
-    }
-    container.innerHTML = html;
+    if (window.PTS && typeof window.PTS.renderGlobalDuels === 'function') window.PTS.renderGlobalDuels();
 }
 
 // Одна запись дуэли (со стороны игрока, чей профиль открыт) -> HTML-строка.
