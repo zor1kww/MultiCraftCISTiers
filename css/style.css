@@ -2369,6 +2369,32 @@ body:not(.skin-ready) .skin-img { opacity: 0; }
 .sheet-done { height: 48px; border-radius: var(--ctl-r); padding: 0; }
 .toggle-row { min-height: 48px; }
 
-/* Вкладка "Дуэли": переключатель "Только повышения рангов" */
-.duels-promo-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-main); cursor: pointer; margin-bottom: 4px; }
-.duels-promo-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* Вкладка "Дуэли" и недавние дуэли: карточки результатов тестов */
+.duels-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.duels-chip { cursor: pointer; }
+.duels-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.duels-chip span { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-muted); font-size: 13px; font-weight: 700; transition: background .15s, color .15s, border-color .15s; }
+.duels-chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #1a1405; }
+.duels-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.duel-card { position: relative; padding: 12px 14px 12px 16px; border: 1px solid var(--border-color); border-radius: 16px; background: linear-gradient(135deg, rgba(255,255,255,.04), rgba(255,255,255,0) 60%), var(--card-bg); overflow: hidden; }
+.duel-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #4ade80; }
+.duel-card-high { border-color: rgba(255, 204, 71, .35); }
+.duel-card-high::before { background: var(--accent); }
+.duel-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.duel-card-kit { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.duel-card-kit img { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; }
+.duel-card-date { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.duel-card-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.duel-card-player, .duel-card-opp { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.duel-card-player { font-size: 18px; font-weight: 800; color: var(--text-main); overflow-wrap: anywhere; }
+.duel-card-change { display: inline-flex; align-items: center; gap: 6px; }
+.duel-chip { display: inline-block; padding: 4px 9px; border: 1px solid; border-radius: 10px; font-size: 13px; font-weight: 800; }
+.duel-card-arrow { color: var(--text-muted); font-weight: 700; }
+.duel-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+.duel-card-score { color: var(--text-main); font-weight: 800; padding: 2px 8px; border-radius: 8px; background: rgba(255,255,255,.07); }
+.duel-card-opp { color: var(--text-main); font-weight: 700; overflow-wrap: anywhere; }
+.duel-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.duel-badge-qual { background: rgba(74, 222, 128, .14); color: #4ade80; }
+.duel-badge-high { background: rgba(255, 204, 71, .16); color: var(--accent); }
+.duels-list-global, .home-results-list { display: flex; flex-direction: column; gap: 10px; }
