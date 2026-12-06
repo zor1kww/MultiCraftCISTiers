@@ -1087,8 +1087,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Поиск во вкладке "Дуэли"
     const duelsSearchInput = document.getElementById('duelsSearchInput');
     if (duelsSearchInput) duelsSearchInput.addEventListener('input', renderGlobalDuels);
-    const duelsPromoToggle = document.getElementById('duelsPromoToggle');
-    if (duelsPromoToggle) duelsPromoToggle.addEventListener('change', renderGlobalDuels);
+    ['duelsQualToggle', 'duelsHighToggle'].forEach(id => {
+        const toggle = document.getElementById(id);
+        if (toggle) toggle.addEventListener('change', renderGlobalDuels);
+    });
 
     // Первичный запуск отрисовки
     initSite();
@@ -1453,55 +1455,18 @@ function renderHome() {
     const ptsPlayers = window.PTS ? window.PTS.getPlayers() : [];
     if (playersCount) playersCount.textContent = String(ptsPlayers.length);
 
-    if (!Array.isArray(eloPlayers)) {
-        if (recentContainer) recentContainer.innerHTML = '<div class="home-empty">Загрузка Elo-дуэлей…</div>';
-        if (duelsCount) duelsCount.textContent = '0';
-    } else {
-        const duels = collectGlobalDuels().sort((a, b) => duelSortKey(b).localeCompare(duelSortKey(a)));
-        if (duelsCount) duelsCount.textContent = String(duels.length);
-        if (recentContainer) {
-            recentContainer.innerHTML = duels.length ? duels.slice(0, 5).map(duel => {
-                const rating = duel.winnerSide && typeof duel.winnerSide.eloAfter === 'number' ? getTierByElo(duel.winnerSide.eloAfter) : 'Unranked';
-                const color = tierColorOf(rating, '#8892b0');
-                const delta = duel.winnerSide ? formatDelta(duel.winnerSide.delta) : '';
-                const kitIcon = (typeof kitImages !== 'undefined' && kitImages[duel.kit]) || (typeof gameImages !== 'undefined' && gameImages[duel.kit]) || '';
-                return `<article class="home-result-row">
-                    <div class="home-result-kit"><img src="${escapeHTML(kitIcon)}" alt="" onerror="this.style.display='none';"></div>
-                    <div class="home-result-main">
-                        <div class="home-result-names"><button type="button" class="home-player-link" ${profileOnClick(duel.winnerName)}>${escapeHTML(duel.winnerName)}</button><span>→</span><button type="button" class="home-player-link home-player-link-muted" ${profileOnClick(duel.loserName)}>${escapeHTML(duel.loserName)}</button></div>
-                        <div class="home-result-meta">${escapeHTML(duel.kit)} · ${escapeHTML(formatDuelTime(duel))}</div>
-                    </div>
-                    <div class="home-result-rank" style="color:${color};border-color:${color}55;background:${color}11;"><strong>${rating}</strong><span>${delta}</span></div>
-                </article>`;
-            }).join('') : '<div class="home-empty">Пока нет Elo-дуэлей</div>';
-        }
-    }
+    // Три недавних повышения рангов (рисует модуль PTS).
+    if (window.PTS && typeof window.PTS.renderHomeRecentDuels === 'function') window.PTS.renderHomeRecentDuels();
 
     const leaders = ptsPlayers
         .filter(player => KIT_REGION_CODES.includes(player.region) && PTS.calcPoints(player, maintiers) > 0)
         .sort((a, b) => (PTS.calcPoints(b, maintiers) - PTS.calcPoints(a, maintiers)) || a.name.localeCompare(b.name))
-        .slice(0, 5);
+        .slice(0, 3);
     if (leadersContainer) {
         leadersContainer.innerHTML = leaders.length ? leaders.map((player, index) => {
             const encoded = encodeURIComponent(player.name).replace(/'/g, '%27');
             return homeLeaderRowHTML(player, index, PTS.getTierBadge(PTS.calcAverageTier(player), PTS.hasAnyRetiredKit(player)),
                 PTS.calcPoints(player, maintiers), 'PTS', `PTS.openProfileByName(decodeURIComponent('${encoded}'))`);
-        }).join('') : '<div class="home-empty">Пока нет игроков</div>';
-    }
-
-    // Топ мини-игр (Elo)
-    const gamesContainer = document.getElementById('homeTopGames');
-    if (gamesContainer) {
-        const gameList = (typeof miniGames !== 'undefined') ? miniGames : [];
-        const gameLeaders = Array.isArray(eloPlayers) ? eloPlayers
-            .map(toGameView)
-            .filter(player => gameList.some(game => getCleanTier(player, game) !== 'Unranked'))
-            .sort((a, b) => (calcOverallElo(b, gameList) - calcOverallElo(a, gameList)) || a.name.localeCompare(b.name))
-            .slice(0, 5) : [];
-        gamesContainer.innerHTML = gameLeaders.length ? gameLeaders.map((player, index) => {
-            const encoded = encodeURIComponent(player.name).replace(/'/g, '%27');
-            return homeLeaderRowHTML(player, index, getTierBadge(calcAverageTierOver(player, gameList), hasAnyRetiredKit(player, gameList)),
-                calcOverallElo(player, gameList), 'Elo', `openGameProfileByName(decodeURIComponent('${encoded}'))`);
         }).join('') : '<div class="home-empty">Пока нет игроков</div>';
     }
 }
