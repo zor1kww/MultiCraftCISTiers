@@ -20,7 +20,7 @@
     <meta name="twitter:description" content="Глобальный рейтинг мобильных PVP игроков MultiCraft.">
     <meta name="twitter:image" content="https://zor1kww.github.io/MultiCraftCISTiers/assets/og-image.png">
     <link rel="canonical" href="https://zor1kww.github.io/MultiCraftCISTiers/">
-    <link rel="stylesheet" href="css/style.css?v=4.7.0">
+    <link rel="stylesheet" href="css/style.css?v=4.8.0">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -127,12 +127,12 @@
         <div class="home-leaders-list" id="homeTopPlayers"></div>
     </section>
 
-    <section class="home-section" id="homeGameLeaders" aria-labelledby="homeGameLeadersTitle">
+    <section class="home-section" id="homeActivity" aria-labelledby="homeActivityTitle">
         <div class="home-section-header">
-            <h2 id="homeGameLeadersTitle">Мини-игры</h2>
-            <button type="button" class="home-text-btn" onclick="openHomeMode('games', 'all')">Весь топ</button>
+            <h2 id="homeActivityTitle">Недавние дуэли</h2>
+            <button type="button" class="home-text-btn" onclick="switchTab('duelsTab')">Все</button>
         </div>
-        <div class="home-leaders-list" id="homeTopGames"></div>
+        <div class="home-results-list" id="homeRecentDuels"></div>
     </section>
 
     <section class="home-section home-modes-section" id="homeModes" aria-labelledby="homeModesTitle">
@@ -201,11 +201,10 @@
      ============================================================ -->
 <div class="tab-content" id="duelsTab" style="display: none;">
     <h2 class="section-title">Дуэли</h2>
-    <p class="hub-intro" id="duelsHubIntro">Результаты тиртестов: кто повысил ранг на китах и с кем играл.</p>
+    <p class="hub-intro" id="duelsHubIntro">Повышения рангов на китах по результатам тиртестов.</p>
 
     <div class="filters">
-        <label class="duels-promo-toggle"><input type="checkbox" id="duelsPromoToggle" checked> Только повышения рангов</label>
-        <input type="text" id="duelsSearchInput" placeholder="Поиск по игроку или оппоненту...">
+                <input type="text" id="duelsSearchInput" placeholder="Поиск игрока...">
 
         <div class="custom-select" id="duelsKitFilterCustom">
             <button type="button" class="custom-select-trigger" id="duelsKitFilterTrigger">
@@ -235,6 +234,10 @@
         </div>
     </div>
 
+    <div class="duels-toggles">
+        <label class="duels-chip"><input type="checkbox" id="duelsQualToggle"><span>Квалификация</span></label>
+        <label class="duels-chip"><input type="checkbox" id="duelsHighToggle"><span>Высокие результаты</span></label>
+    </div>
     <div class="duels-list duels-list-global" id="globalDuelsList"></div>
 </div>
 
@@ -930,9 +933,9 @@
     <button type="button" class="sheet-done" onclick="closeFilterSheet()">Готово</button>
 </div>
 
-<script src="js/config.js?v=4.7.0"></script>
-<script src="js/main.js?v=4.7.0"></script>
-<script src="js/classic.js?v=4.7.0"></script>
-<script src="js/pts-loader.js?v=4.7.0"></script>
+<script src="js/config.js?v=4.8.0"></script>
+<script src="js/main.js?v=4.8.0"></script>
+<script src="js/classic.js?v=4.8.0"></script>
+<script src="js/pts-loader.js?v=4.8.0"></script>
 </body>
 </html>
