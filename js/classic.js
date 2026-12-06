@@ -7,20 +7,22 @@ let currentKitRegion = 'all';
 let kitSearch = '';
 let showKitRetired = true;
 
+// Очки: HT/LT сохранены как были, MT - середина между HT и LT той же ступени
+// (MT4 и MT5 - половинные значения, чтобы порядок оставался строгим).
 const tierPoints = {
-    HT1: 60, LT1: 45,
-    HT2: 30, LT2: 20,
-    HT3: 10, LT3: 6,
-    HT4: 4, LT4: 3,
-    HT5: 2, LT5: 1,
+    HT1: 60, MT1: 52, LT1: 45,
+    HT2: 30, MT2: 25, LT2: 20,
+    HT3: 10, MT3: 8,  LT3: 6,
+    HT4: 4,  MT4: 3.5, LT4: 3,
+    HT5: 2,  MT5: 1.5, LT5: 1,
     Unranked: 0
 };
 const tierColors = {
-    HT1: '#DAA520', LT1: '#DAA520',
-    HT2: '#A9A9A9', LT2: '#A9A9A9',
-    HT3: '#A0522D', LT3: '#8B4513',
-    HT4: '#808080', LT4: '#696969',
-    HT5: '#008080', LT5: '#2F4F4F',
+    HT1: '#DAA520', MT1: '#DAA520', LT1: '#DAA520',
+    HT2: '#A9A9A9', MT2: '#A9A9A9', LT2: '#A9A9A9',
+    HT3: '#A0522D', MT3: '#964B20', LT3: '#8B4513',
+    HT4: '#808080', MT4: '#757575', LT4: '#696969',
+    HT5: '#008080', MT5: '#186868', LT5: '#2F4F4F',
     Unranked: '#444b66'
 };
 
@@ -30,11 +32,15 @@ const tierColors = {
 
 // Порядок тиров от старшего к младшему. Единый источник правды для
 // сравнений тиров и для определения, какие тиры вообще могут быть Retired.
-const TIER_ORDER = ['HT1', 'LT1', 'HT2', 'LT2', 'HT3', 'LT3', 'HT4', 'LT4', 'HT5', 'LT5'];
+// Порядок от высшего к низшему: HT1 > MT1 > LT1 > HT2 > MT2 > LT2 > ...
+const TIER_ORDER = ['HT1', 'MT1', 'LT1', 'HT2', 'MT2', 'LT2', 'HT3', 'MT3', 'LT3', 'HT4', 'MT4', 'LT4', 'HT5', 'MT5', 'LT5'];
 
 // Retired-статус (ручной или автоматический по сроку) возможен только
 // начиная с HT3 и выше: HT1, LT1, HT2, LT2, HT3.
-const RETIRED_ELIGIBLE_TIERS = TIER_ORDER.slice(0, TIER_ORDER.indexOf('HT3') + 1);
+// Retired возможен на рангах 1-3 любой серии (HT, MT, LT).
+const RETIRED_ELIGIBLE_TIERS = TIER_ORDER.slice(0, TIER_ORDER.indexOf('LT3') + 1);
+// Высокие результаты: от HT1 до HT3.
+const HIGH_RESULT_TIERS = TIER_ORDER.slice(0, TIER_ORDER.indexOf('HT3') + 1);
 
 // Через сколько дней без пересдачи кит автоматически считается Retired
 const RETIRED_AUTO_DAYS = 60;
@@ -187,21 +193,14 @@ function calcAverageTier(player) {
     // Объединяем их в один общий список для расчёта
     const allKits = [...activeMaintiers, ...activeSubtiers];
     
-    const tierWeights = {
-        'HT1': 10, 'LT1': 9,
-        'HT2': 8,  'LT2': 7,
-        'HT3': 6,  'LT3': 5,
-        'HT4': 4,  'LT4': 3,
-        'HT5': 2,  'LT5': 1
-    };
-    
-    const reverseWeights = {
-        10: 'HT1', 9: 'LT1',
-        8: 'HT2',  7: 'LT2',
-        6: 'HT3',  5: 'LT3',
-        4: 'HT4',  3: 'LT4',
-        2: 'HT5',  1: 'LT5'
-    };
+    // Вес = место в лестнице: LT5 = 1 ... HT1 = 15 (как у бота).
+    const tierWeights = {};
+    const reverseWeights = {};
+    TIER_ORDER.forEach((t, idx) => {
+        const w = TIER_ORDER.length - idx;
+        tierWeights[t] = w;
+        reverseWeights[w] = t;
+    });
 
     let totalWeight = 0;
     let count = 0;
@@ -549,7 +548,7 @@ function renderAll() {
 function buildFaqTable() {
     const tbody = document.getElementById('faqTableBody');
     if (!tbody) return;
-    const order = ['HT1', 'LT1', 'HT2', 'LT2', 'HT3', 'LT3', 'HT4', 'LT4', 'HT5', 'LT5', 'Unranked'];
+    const order = [...TIER_ORDER, 'Unranked'];
     const activeColors = (typeof tierColors !== 'undefined') ? tierColors : {};
     const activePts = (typeof tierPoints !== 'undefined') ? tierPoints : {};
     
@@ -576,7 +575,9 @@ function normalizeDuelEntry(entry) {
     const opponent = entry.opponent !== undefined ? entry.opponent : entry.tester;
     const scoreOpponent = entry.scoreOpponent !== undefined ? entry.scoreOpponent : entry.scoreTester;
     const winner = entry.winner === 'tester' ? 'opponent' : entry.winner;
-    return { ...entry, opponent, scoreOpponent, winner };
+    // Служебная пометка "тиртест пройден" на сайте не показываем.
+    const comment = /тиртест пройден/i.test(entry.comment || '') ? null : entry.comment;
+    return { ...entry, opponent, scoreOpponent, winner, comment };
 }
 
 // Собирает уникальный список дуэлей со всех игроков. Каждая дуэль хранится
@@ -675,7 +676,7 @@ function buildDuelTierChangeHTML(entry, opts = {}) {
 // Тир из записи дуэли без возможного префикса R (Retired) и без пробелов.
 function cleanDuelTier(t) {
     if (!t) return '';
-    return String(t).trim().replace(/^R(?=[HL]T)/, '');
+    return String(t).trim().replace(/^R(?=[HML]T)/, '');
 }
 
 // Квалификация: у игрока до дуэли не было ранга, после - первый ранг получен
@@ -687,24 +688,85 @@ function isQualificationDuel(d) {
 }
 
 // Повышение ранга: первый ранг (квалификация) или полученный тир выше прежнего.
-// Для сравнения учитываем и MT-ранги: HT1 > MT1 > LT1 > HT2 > MT2 > LT2 > ...
-const DUEL_RANK_ORDER = ['HT1', 'MT1', 'LT1', 'HT2', 'MT2', 'LT2', 'HT3', 'MT3', 'LT3', 'HT4', 'MT4', 'LT4', 'HT5', 'MT5', 'LT5'];
 function isPromotionDuel(d) {
     if (isQualificationDuel(d)) return true;
-    const before = DUEL_RANK_ORDER.indexOf(cleanDuelTier(d.tierBefore));
-    const after = DUEL_RANK_ORDER.indexOf(cleanDuelTier(d.tierAfter));
+    const before = TIER_ORDER.indexOf(cleanDuelTier(d.tierBefore));
+    const after = TIER_ORDER.indexOf(cleanDuelTier(d.tierAfter));
     return before !== -1 && after !== -1 && after < before;
 }
 
-// Высокий результат: полученный тир HT3 и выше (HT3, LT2, HT2, LT1, HT1) -
-// тот же порог, что RETIRED_ELIGIBLE_TIERS.
+// Высокий результат: полученный ранг от HT1 до HT3 (включая MT и LT этих ступеней).
 function isHighResultDuel(d) {
-    return RETIRED_ELIGIBLE_TIERS.includes(cleanDuelTier(d.tierAfter));
+    return HIGH_RESULT_TIERS.includes(cleanDuelTier(d.tierAfter));
 }
 
-// Рендер вкладки "Дуэли" — применяет поиск (по игроку/оппоненту) и фильтр
-// по киту, показывает имя ОБОИХ участников в строке (в отличие от профиля,
-// где "я" подразумевается контекстом модалки).
+function duelEsc(v) {
+    return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function duelProfileClick(name) {
+    const enc = encodeURIComponent(String(name)).replace(/'/g, '%27');
+    return `PTS.openProfileByName(decodeURIComponent('${enc}'))`;
+}
+
+function duelDateLabel(date) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date || '');
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : duelEsc(date || '');
+}
+
+function duelTierChip(tier) {
+    const t = cleanDuelTier(tier) || 'Unranked';
+    const color = tierColors[t] || '#8892b0';
+    return `<span class="duel-chip" style="color:${color};border-color:${color}66;background:${color}1a;">${duelEsc(t)}</span>`;
+}
+
+// Карточка результата теста: кит и дата, игрок, смена ранга, счёт и соперник.
+function duelCardHTML(rawEntry) {
+    const e = normalizeDuelEntry(rawEntry);
+    const name = e.playerName !== undefined ? e.playerName : e.name;
+    const kitIcon = (typeof kitImages !== 'undefined' && kitImages[e.kit]) || '';
+    const high = isHighResultDuel(e);
+    const badges = [
+        isQualificationDuel(e) ? '<span class="duel-badge duel-badge-qual">Квалификация</span>' : '',
+        high ? '<span class="duel-badge duel-badge-high">Высокий результат</span>' : ''
+    ].join('');
+    return `<article class="duel-card${high ? ' duel-card-high' : ''}">
+        <div class="duel-card-head">
+            <span class="duel-card-kit"><img src="${duelEsc(kitIcon)}" alt="" onerror="this.style.display='none';"><span>${duelEsc(e.kit)}</span></span>
+            <span class="duel-card-date">${duelDateLabel(e.date)}</span>
+        </div>
+        <div class="duel-card-main">
+            <button type="button" class="duel-card-player" onclick="${duelProfileClick(name)}">${duelEsc(name)}</button>
+            <div class="duel-card-change">${duelTierChip(e.tierBefore)}<span class="duel-card-arrow">→</span>${duelTierChip(e.tierAfter)}</div>
+        </div>
+        <div class="duel-card-foot">
+            <span class="duel-card-score">${duelEsc(e.scorePlayer)}:${duelEsc(e.scoreOpponent)}</span>
+            <span class="duel-card-vs">против <button type="button" class="duel-card-opp" onclick="${duelProfileClick(e.opponent)}">${duelEsc(e.opponent)}</button></span>
+            ${badges}
+        </div>
+    </article>`;
+}
+
+// Все повышения рангов, новые сверху.
+function getPromotionDuels() {
+    return collectGlobalDuels()
+        .filter(isPromotionDuel)
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+
+// Главная: три недавних повышения.
+function renderHomeRecentDuels() {
+    const container = document.getElementById('homeRecentDuels');
+    if (!container) return;
+    const recent = getPromotionDuels().slice(0, 3);
+    container.innerHTML = recent.length
+        ? recent.map(duelCardHTML).join('')
+        : '<div class="home-empty">Пока нет повышений</div>';
+}
+
+// Вкладка "Дуэли": результаты тиртестов (повышения рангов) с поиском игрока,
+// фильтром по киту и переключателями "Квалификация" / "Высокие результаты".
 function renderGlobalDuels() {
     const container = document.getElementById('globalDuelsList');
     if (!container) return;
@@ -713,7 +775,7 @@ function renderGlobalDuels() {
     const search = (searchInput ? searchInput.value : '').trim().toLowerCase();
     const kitFilter = window.currentDuelsKitFilter || 'all';
 
-    let duels = collectGlobalDuels();
+    let duels = getPromotionDuels();
 
     if (kitFilter === 'main-all') {
         const mainKits = (typeof maintiers !== 'undefined') ? maintiers : [];
@@ -724,58 +786,20 @@ function renderGlobalDuels() {
     } else if (kitFilter !== 'all') {
         duels = duels.filter(d => d.kit === kitFilter);
     }
-    const promoToggle = document.getElementById('duelsPromoToggle');
-    if (promoToggle && promoToggle.checked) {
-        duels = duels.filter(isPromotionDuel);
-    }
     const qualToggle = document.getElementById('duelsQualToggle');
     const highToggle = document.getElementById('duelsHighToggle');
-    if (qualToggle && qualToggle.checked) {
-        duels = duels.filter(isQualificationDuel);
-    }
-    if (highToggle && highToggle.checked) {
-        duels = duels.filter(isHighResultDuel);
-    }
+    if (qualToggle && qualToggle.checked) duels = duels.filter(isQualificationDuel);
+    if (highToggle && highToggle.checked) duels = duels.filter(isHighResultDuel);
     if (search) {
         duels = duels.filter(d =>
-            d.playerName.toLowerCase().includes(search) ||
+            String(d.playerName).toLowerCase().includes(search) ||
             String(d.opponent).toLowerCase().includes(search)
         );
     }
 
-    duels.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-    if (duels.length === 0) {
-        container.innerHTML = `<p class="duels-empty">Дуэли не найдены.</p>`;
-        return;
-    }
-
-    const activeKitImages = (typeof kitImages !== 'undefined') ? kitImages : {};
-    container.innerHTML = duels.map(entry => {
-        const won = entry.winner === 'player';
-        const resultClass = won ? 'duel-win' : 'duel-loss';
-        const commentHTML = entry.comment ? `<div class="duel-comment">${entry.comment}</div>` : '';
-        const tierChangeHTML = buildDuelTierChangeHTML(entry, { showUnchanged: true });
-        const playerSafe = String(entry.playerName).replace(/'/g, "\\'");
-        const opponentSafe = String(entry.opponent).replace(/'/g, "\\'");
-
-        return `<div class="duel-row ${resultClass}">
-            <div class="duel-row-top">
-                <div class="duel-kit">
-                    <img class="duel-kit-icon" src="${activeKitImages[entry.kit] || ''}" onerror="this.style.display='none';" alt="">
-                    <span>${entry.kit}</span>
-                </div>
-                <span class="duel-date">${entry.date || ''}</span>
-            </div>
-            <div class="duel-row-main">
-                <span class="duel-opponent-name" onclick="PTS.openProfileByName('${playerSafe}')">${entry.playerName}</span>
-                <span class="duel-score">${entry.scorePlayer}:${entry.scoreOpponent}</span>
-                <span class="duel-opponent-name" onclick="PTS.openProfileByName('${opponentSafe}')">${entry.opponent}</span>
-            </div>
-            ${tierChangeHTML}
-            ${commentHTML}
-        </div>`;
-    }).join('');
+    container.innerHTML = duels.length
+        ? duels.map(duelCardHTML).join('')
+        : '<p class="duels-empty">Дуэли не найдены.</p>';
 }
 
 // Одна запись дуэли -> HTML-строка. showKit=true добавляет иконку/название
@@ -838,6 +862,8 @@ function renderDuelsList(matchHistory, opts = {}) {
 function setPlayers(data) {
     players = Array.isArray(data) ? data : [];
     renderAll();
+    renderGlobalDuels();
+    renderHomeRecentDuels();
     if (typeof renderHome === 'function') renderHome();
 }
 
@@ -874,6 +900,7 @@ return {
     getTierBadge,
     normalizeDuelEntry,
     collectGlobalDuels,
-    renderGlobalDuels
+    renderGlobalDuels,
+    renderHomeRecentDuels
 };
 })();
