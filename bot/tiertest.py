@@ -414,7 +414,7 @@ def _resolve_test(conn, test: dict, opponent_id: int, score_p: int, score_o: int
             # Ранг получен: штрафы за проваленные игры этого теста не начисляются
             set_rating(conn, player_id, kit, test["target_tier"], now)
             conn.execute("DELETE FROM pts_penalties WHERE player_id = ? AND kit = ?", (player_id, kit))
-            _history(conn, test, opponent_id, score_p, score_o, test["target_tier"], "тиртест пройден", now)
+            _history(conn, test, opponent_id, score_p, score_o, test["target_tier"], None, now)
             _close_test(conn, test["id"], "passed", f"повышение до {test['target_tier']}", test["target_tier"], now)
             return {"test_result": "passed", "new_tier": test["target_tier"]}
         _history(conn, test, opponent_id, score_p, score_o, test["current_tier"], "игра теста зачтена", now)
