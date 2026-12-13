@@ -1422,6 +1422,30 @@ function homeSearchTyping(value) {
     renderHomeSearchResults(value);
 }
 
+// Поиск игрока скрыт за кнопкой-лупой слева от фильтров; открывается по клику, закрывается повторным
+// кликом или Esc и очищает запрос.
+function toggleBoardSearch(force) {
+    const wrap = document.getElementById('boardSearch');
+    const btn = document.getElementById('searchToggleBtn');
+    if (!wrap || !btn) return;
+    const open = typeof force === 'boolean' ? force : wrap.hidden;
+    wrap.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('active', open);
+    const input = document.getElementById('homeSearchInput');
+    if (open) {
+        if (input) input.focus();
+    } else {
+        if (input) input.value = '';
+        homeSearchTyping('');
+    }
+}
+
+document.addEventListener('keydown', (e) => {
+    const wrap = document.getElementById('boardSearch');
+    if (e.key === 'Escape' && wrap && !wrap.hidden && e.target && e.target.id === 'homeSearchInput') toggleBoardSearch(false);
+});
+
 function clearHomeSearch() {
     const input = document.getElementById('homeSearchInput');
     if (input) { input.value = ''; input.focus(); }
