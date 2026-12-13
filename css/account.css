@@ -1,93 +1,136 @@
-/* Кабинет игрока (js/account.js) и ссылки в профиле. Цвета - только из переменных темы style.css. */
+/* Аккаунт (js/account.js), ссылки в профиле, поиск и страница "Информация".
+   Цвета берутся только из переменных темы style.css, поэтому светлая и тёмная темы работают сами. */
 
-.acc-card { max-width: 560px; }
+/* ---------- окно аккаунта ---------- */
+.acc-card { max-width: 540px; }
 .acc-body { padding: 4px 20px 22px; }
-.acc-section { margin-top: 18px; }
-.acc-section:first-child { margin-top: 6px; }
-.acc-h { margin: 0 0 10px; font-size: 14px; letter-spacing: .4px; text-transform: uppercase; color: var(--accent); }
-.acc-lead { margin: 6px 0 12px; line-height: 1.55; color: var(--text-main); }
-.acc-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.acc-login { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.acc-lead { margin: 0; line-height: 1.5; color: var(--text-main); }
+.acc-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
 .acc-hint-warn { color: var(--accent); }
-.acc-muted { color: var(--text-muted); font-size: 13px; }
-.acc-label { display: block; margin: 12px 0 5px; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--text-muted); }
 
 .acc-input {
-    width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px;
+    width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px;
     background: var(--sidebar-item); color: var(--text-main);
     border: 1px solid var(--border-color); font: inherit; font-size: 16px; /* 16px: iOS не приближает страницу при фокусе */
 }
-.acc-input:focus-visible, .acc-btn:focus-visible, .acc-skin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acc-input-big { padding: 14px 16px; }
+.acc-input:focus-visible, .acc-btn:focus-visible, .acc-skin:focus-visible, .acc-chip:focus-visible, .acc-field-input:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+}
 
 .acc-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    margin-top: 12px; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    padding: 11px 16px; border-radius: 12px; cursor: pointer;
     background: var(--sidebar-item); color: var(--text-main);
-    border: 1px solid var(--border-color); font: inherit; font-size: 14px; font-weight: 600;
+    border: 1px solid var(--border-color); font: inherit; font-size: 14px; font-weight: 700;
 }
 .acc-btn:hover:not(:disabled) { border-color: var(--accent); }
 .acc-btn:disabled { opacity: .55; cursor: default; }
 .acc-btn-primary { background: var(--accent); color: #11151f; border-color: var(--accent); }
-.acc-btn-small { margin-top: 0; padding: 7px 12px; font-size: 13px; }
-.acc-btn + .acc-btn { margin-left: 8px; }
+.acc-btn-block { width: 100%; }
+.acc-btn-small { padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+.acc-btn-ghost { background: transparent; color: var(--text-muted); }
+.acc-btn-icon { flex: 0 0 46px; width: 46px; height: 46px; padding: 0; }
 
-.acc-msg { min-height: 18px; margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.acc-msg { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.acc-msg:empty { display: none; }
 .acc-msg-ok { color: #2fbf71; }
 .acc-msg-error { color: #e5484d; }
+/* Сообщение остаётся на виду, даже когда список прокручен вниз */
+.acc-cabinet .acc-msg {
+    position: sticky; bottom: 0; z-index: 2; padding: 10px 12px; border-radius: 10px; text-align: center;
+    background: var(--modal-bg); border: 1px solid var(--border-color);
+}
 
-.acc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.acc-row-top { margin-top: 4px; }
-
-.acc-code-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* ---------- ожидание подтверждения ---------- */
+.acc-code-row { display: flex; align-items: stretch; gap: 8px; }
 .acc-code {
-    flex: 1 1 180px; padding: 12px 14px; border-radius: 10px; font-size: 20px; font-weight: 700; letter-spacing: 1.5px;
+    flex: 1 1 auto; display: flex; align-items: center; min-width: 0; padding: 12px 14px; border-radius: 12px;
+    font-size: 21px; font-weight: 700; letter-spacing: 1.5px;
     background: var(--sidebar-item); color: var(--accent); border: 1px dashed var(--accent);
     user-select: all; -webkit-user-select: all; word-break: break-all;
 }
-.acc-code-row .acc-btn { margin-top: 0; }
-.acc-wait { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
+.acc-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+.acc-status-text { flex: 1 1 auto; }
+.acc-timer { font-variant-numeric: tabular-nums; padding: 3px 9px; border-radius: 999px; background: var(--sidebar-item); border: 1px solid var(--border-color); }
+.acc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+    .acc-dot { animation: acc-pulse 1.4s ease-in-out infinite; }
+    @keyframes acc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+}
+
+/* ---------- кабинет ---------- */
+.acc-cabinet { display: flex; flex-direction: column; gap: 14px; padding-top: 6px; }
+.acc-profile { display: flex; align-items: center; gap: 12px; }
+.acc-avatar { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 14px; object-fit: cover; object-position: 50% 0; background: var(--sidebar-item); border: 1px solid var(--border-color); }
+.acc-avatar-letter { display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; color: var(--accent); }
+.acc-profile-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.acc-name { font-size: 18px; font-weight: 800; color: var(--text-main); overflow-wrap: anywhere; }
+
+.acc-block { padding: 14px; border-radius: 16px; background: var(--sidebar-item); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 10px; }
+.acc-h { margin: 0; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--text-muted); }
+
+.acc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.acc-chip {
+    min-width: 52px; padding: 9px 12px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
+    background: var(--modal-bg); color: var(--text-muted); border: 1px solid var(--border-color);
+}
+.acc-chip:hover:not(:disabled) { border-color: var(--text-muted); }
+.acc-chip[aria-pressed="true"] { color: #11151f; background: var(--accent); border-color: var(--accent); }
+.acc-chip:disabled { opacity: .6; cursor: default; }
 
 .acc-kits { display: flex; flex-direction: column; gap: 8px; }
-.acc-kit {
-    display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px;
-    background: var(--sidebar-item); border: 1px solid var(--border-color);
-}
+.acc-kit { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--modal-bg); border: 1px solid var(--border-color); }
 .acc-kit-retired { opacity: .85; }
-.acc-kit-icon { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
+.acc-kit-icon { width: 30px; height: 30px; flex: 0 0 30px; object-fit: contain; }
 .acc-kit-icon:empty { display: none; }   /* нет иконки кита - не занимаем место */
 .acc-kit-main { flex: 1 1 150px; min-width: 0; }
 .acc-kit-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .acc-kit-name { font-weight: 700; margin-right: 2px; }
 .acc-kit-note { margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
 .acc-badge-retired { color: var(--accent); border-color: var(--accent); }
+.acc-kit .acc-btn { flex: 0 0 auto; white-space: nowrap; }
 
-.acc-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.acc-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
 .acc-skin {
-    display: flex; align-items: center; justify-content: center; min-height: 66px; padding: 6px; border-radius: 10px; cursor: pointer;
-    background: var(--sidebar-item); color: var(--text-muted); border: 2px solid var(--border-color); font: inherit; font-size: 12px; font-weight: 700;
+    position: relative; display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 5px; border-radius: 12px; cursor: pointer;
+    background: var(--modal-bg); color: var(--text-muted); border: 2px solid var(--border-color); font: inherit; font-size: 12px; font-weight: 700;
 }
 .acc-skin img { display: block; width: 100%; height: auto; }
 .acc-skin:hover:not(:disabled) { border-color: var(--text-muted); }
-.acc-skin[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.acc-skin[aria-pressed="true"] { border-color: var(--accent); }
+.acc-skin[aria-pressed="true"]::after {
+    content: "✓"; position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; background: var(--accent); color: #11151f;
+}
 .acc-skin:disabled { opacity: .6; cursor: default; }
-.acc-skin-default { grid-column: 1 / -1; min-height: 40px; }
 
-/* Ссылки игрока в профиле */
-.player-link { text-decoration: none; cursor: pointer; text-transform: none; }
-.player-link:hover, .player-link:focus-visible { border-color: var(--accent); color: var(--accent); }
+.acc-field { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 12px; background: var(--modal-bg); border: 1px solid var(--border-color); }
+.acc-field:focus-within { border-color: var(--accent); }
+.acc-field-label { flex: 0 0 74px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.acc-field-input { flex: 1 1 auto; min-width: 0; padding: 13px 0; border: 0; outline: none; background: transparent; color: var(--text-main); font: inherit; font-size: 16px; }
+.acc-field-input:focus-visible { outline: none; }
 
 @media (max-width: 520px) {
     .acc-body { padding: 2px 14px 18px; }
-    .acc-skins { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+    .acc-skins { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
     .acc-kit { flex-wrap: wrap; row-gap: 8px; }
-    .acc-kit .acc-btn { margin-left: auto; white-space: nowrap; }
+    .acc-kit .acc-btn { margin-left: auto; }
+    .acc-field-label { flex-basis: 64px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .acc-btn, .acc-skin, .acc-input, .player-link { transition: none; }
-}
+/* ---------- ссылки игрока в профиле ---------- */
+.player-link { text-decoration: none; cursor: pointer; text-transform: none; }
+.player-link:hover, .player-link:focus-visible { border-color: var(--accent); color: var(--accent); }
 
-/* Страница "Информация" = "Как играть" + "Другая информация" (две части одной вкладки) */
+/* ---------- страница "Информация" = "Как играть" + "Другая информация" ---------- */
 .info-part + .info-part { margin-top: 40px; }
 
-/* Поиск игрока в рейтинге (раньше был на главной странице) */
+/* ---------- поиск игрока в рейтинге (раскрывается кнопкой-лупой) ---------- */
 .board-search { margin: 0 0 14px; }
+.board-search[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .acc-btn, .acc-skin, .acc-input, .acc-chip, .player-link { transition: none; }
+}
