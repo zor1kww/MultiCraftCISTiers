@@ -63,7 +63,7 @@
         const timer = setTimeout(() => controller.abort(), opts.timeout || NORMAL_TIMEOUT_MS);
         try {
             const headers = {};
-            if (body !== undefined) headers['Content-Type'] = 'text/plain';
+            if (body !== undefined) headers['Content-Type'] = 'text/plain';   // простой запрос: без предзапроса OPTIONS на вход (сервер читает JSON из текста)
             if (opts.auth && state.token) headers['Authorization'] = 'Bearer ' + state.token;
             const response = await fetch(apiBase() + path, {
                 method,
@@ -157,8 +157,7 @@
             el('div', { class: 'modal-card acc-card' },
                 el('div', { class: 'modal-header' },
                     el('div', { class: 'modal-title-box' },
-                        el('h2', { id: 'accTitle', text: 'Аккаунт' }),
-                        el('p', { id: 'accSub', text: '' })
+                        el('h2', { id: 'accTitle', text: 'Аккаунт' })
                     ),
                     el('button', { class: 'close-modal-btn', type: 'button', 'aria-label': 'Закрыть', text: '✕', onclick: close })
                 ),
@@ -179,9 +178,7 @@
     function render() {
         if (!overlay) return;
         const body = overlay.querySelector('#accBody');
-        const sub = overlay.querySelector('#accSub');
         body.replaceChildren();
-        sub.textContent = state.view === 'cabinet' && state.profile ? state.profile.name : '';
         const builders = { login: viewLogin, loading: viewLoading, waiting: viewWaiting, cabinet: viewCabinet, error: viewError };
         body.append((builders[state.view] || viewLogin)());
         const focusTarget = body.querySelector('[data-autofocus]');
@@ -192,52 +189,67 @@
 
     function viewLogin() {
         const input = el('input', {
-            id: 'accNick', class: 'acc-input', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'none',
-            spellcheck: 'false', placeholder: 'Ваш ник в игре', 'data-autofocus': true,
+            id: 'accNick', class: 'acc-input acc-input-big', type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'none',
+            spellcheck: 'false', placeholder: 'Ник в игре', 'aria-label': 'Ник в игре', 'data-autofocus': true,
             value: state.pending ? state.pending.nick : ''
         });
         const go = () => startLogin(input.value);
         input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-        return el('div', { class: 'acc-section' },
-            el('p', { class: 'acc-lead', text: 'Вход без пароля: подтвердите ник командой в игровом чате.' }),
-            el('label', { class: 'acc-label', for: 'accNick', text: 'Ник в игре' }),
+        return el('div', { class: 'acc-login' },
+            el('p', { class: 'acc-lead', text: 'Войдите через игровой чат, пароль не нужен.' }),
             input,
-            el('p', { class: 'acc-hint', text: 'Премиум-значок ⚜️ вводить не нужно. Войти могут игроки, у которых есть ранг.' }),
-            el('button', { class: 'acc-btn acc-btn-primary', type: 'button', disabled: state.busy, text: state.busy ? 'Подождите…' : 'Получить код', onclick: go }),
+            el('button', { class: 'acc-btn acc-btn-primary acc-btn-block', type: 'button', disabled: state.busy, text: state.busy ? 'Подождите…' : 'Получить код', onclick: go }),
             messageBox()
         );
     }
 
     function viewLoading() {
-        return el('div', { class: 'acc-section' },
+        return el('div', { class: 'acc-login' },
             el('p', { class: 'acc-lead', text: state.slow ? 'Сервер просыпается, это может занять до минуты…' : 'Загрузка…' }),
             messageBox()
         );
     }
 
     function viewError() {
-        return el('div', { class: 'acc-section' },
-            el('p', { class: 'acc-lead', text: 'Не удалось загрузить кабинет.' }),
+        return el('div', { class: 'acc-login' },
+            el('p', { class: 'acc-lead', text: 'Не удалось загрузить аккаунт.' }),
             messageBox(),
-            el('button', { class: 'acc-btn acc-btn-primary', type: 'button', text: 'Повторить', onclick: loadProfile }),
-            el('button', { class: 'acc-btn', type: 'button', text: 'Выйти', onclick: logout })
+            el('button', { class: 'acc-btn acc-btn-primary acc-btn-block', type: 'button', text: 'Повторить', onclick: loadProfile }),
+            el('button', { class: 'acc-btn acc-btn-ghost acc-btn-block', type: 'button', text: 'Выйти', onclick: logout })
         );
     }
 
     function viewWaiting() {
         const p = state.pending;
         const command = '\\link ' + p.code;
-        return el('div', { class: 'acc-section' },
-            el('p', { class: 'acc-lead' }, 'Напишите в игровой чат от ника ', el('b', { text: p.nick }), ':'),
+        return el('div', { class: 'acc-login' },
+            el('p', { class: 'acc-lead' }, 'Отправьте в игровой чат от ника ', el('b', { text: p.nick }), ':'),
             el('div', { class: 'acc-code-row' },
                 el('code', { class: 'acc-code', id: 'accCode', text: command }),
-                el('button', { class: 'acc-btn', type: 'button', text: 'Копировать', onclick: () => copyText(command) })
+                el('button', { class: 'acc-btn acc-btn-icon', type: 'button', 'aria-label': 'Копировать команду', title: 'Копировать', onclick: () => copyText(command) }, copyIcon())
             ),
-            el('p', { class: 'acc-hint' }, 'Код действует 10 минут. Осталось: ', el('span', { id: 'accTimer', text: remainingText() })),
-            el('p', { class: 'acc-wait', text: 'Ждём подтверждения из игры…' }),
+            el('div', { class: 'acc-status' },
+                el('span', { class: 'acc-dot', 'aria-hidden': 'true' }),
+                el('span', { class: 'acc-status-text', text: 'Ждём подтверждения' }),
+                el('span', { class: 'acc-timer', id: 'accTimer', text: remainingText() })
+            ),
             messageBox(),
-            el('button', { class: 'acc-btn', type: 'button', text: 'Отмена', onclick: cancelLogin })
+            el('button', { class: 'acc-btn acc-btn-ghost acc-btn-block', type: 'button', text: 'Отмена', onclick: cancelLogin })
         );
+    }
+
+    function copyIcon() {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', '18'); svg.setAttribute('height', '18'); svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none'); svg.setAttribute('aria-hidden', 'true');
+        const rect = document.createElementNS(ns, 'rect');
+        for (const [k, v] of Object.entries({ x: '9', y: '9', width: '11', height: '11', rx: '2', stroke: 'currentColor', 'stroke-width': '2' })) rect.setAttribute(k, v);
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M5 15V6a2 2 0 0 1 2-2h9'); path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round');
+        svg.append(rect, path);
+        return svg;
     }
 
     function sortedKits(profile) {
@@ -245,46 +257,51 @@
         return profile.kits.slice().sort((a, b) => index(a.tier) - index(b.tier) || a.kit.localeCompare(b.kit));
     }
 
+    function section(title, ...content) {
+        return el('section', { class: 'acc-block' }, el('h3', { class: 'acc-h', text: title }), ...content);
+    }
+
     function viewCabinet() {
         const p = state.profile;
-        const section = el('div', { class: 'acc-cabinet' });
+        const view = el('div', { class: 'acc-cabinet' });
 
-        // Выход
-        section.append(el('div', { class: 'acc-row acc-row-top' },
-            el('span', { class: 'acc-muted', text: 'Вы вошли как ' + p.name }),
-            el('button', { class: 'acc-btn acc-btn-small', type: 'button', text: 'Выйти', onclick: logout })
+        // Профиль: аватар (скин или первая буква), ник, регион, выход
+        const skinOk = typeof p.skin === 'string' && /^skin[1-9][0-9]{0,2}$/.test(p.skin);
+        const avatar = skinOk
+            ? el('img', { class: 'acc-avatar', src: 'assets/skins/' + p.skin + '.png', alt: '' })
+            : el('div', { class: 'acc-avatar acc-avatar-letter', 'aria-hidden': 'true', text: (p.name || '?').charAt(0).toUpperCase() });
+        view.append(el('div', { class: 'acc-profile' },
+            avatar,
+            el('div', { class: 'acc-profile-main' },
+                el('div', { class: 'acc-name', text: p.name }),
+                p.region && el('span', { class: 'player-meta-tag', text: p.region })
+            ),
+            el('button', { class: 'acc-btn acc-btn-small acc-btn-ghost', type: 'button', text: 'Выйти', onclick: logout })
         ));
 
         // Регион
-        const select = el('select', { class: 'acc-input', id: 'accRegion', 'aria-label': 'Регион', disabled: state.busy });
-        if (!p.region) select.append(el('option', { value: '', text: 'Не выбран', selected: true }));
-        for (const code of p.regions) select.append(el('option', { value: code, text: code, selected: code === p.region }));
-        select.addEventListener('change', () => { if (select.value) saveFields({ region: select.value }, 'Регион сохранён'); });
-        section.append(el('div', { class: 'acc-section' },
-            el('h3', { class: 'acc-h', text: 'Регион' }),
-            select,
-            !p.region && el('p', { class: 'acc-hint acc-hint-warn', text: 'Пока регион не выбран, вас не видно в рейтинге по китам.' })
-        ));
+        const chips = el('div', { class: 'acc-chips', role: 'group', 'aria-label': 'Регион' });
+        for (const code of p.regions) {
+            chips.append(el('button', {
+                class: 'acc-chip', type: 'button', 'data-region': code, 'aria-pressed': String(code === p.region), disabled: state.busy,
+                text: code, onclick: () => { if (code !== p.region) saveFields({ region: code }, 'Регион сохранён'); }
+            }));
+        }
+        view.append(section('Регион', chips,
+            !p.region && el('p', { class: 'acc-hint acc-hint-warn', text: 'Выберите регион, иначе вас не будет в рейтинге.' })));
 
         // Киты и Retired
-        const kitsBox = el('div', { class: 'acc-kits' });
+        const list = el('div', { class: 'acc-kits' });
         const kits = sortedKits(p);
-        if (!kits.length) kitsBox.append(el('p', { class: 'acc-hint', text: 'Рангов пока нет.' }));
-        for (const k of kits) kitsBox.append(kitRow(k));
-        section.append(el('div', { class: 'acc-section' },
-            el('h3', { class: 'acc-h', text: 'Киты и Retired' }),
-            kitsBox,
-            el('p', { class: 'acc-hint', text: 'Retired доступен с ранга HT3 и выше. Повторно уйти по желанию можно через 30 дней после выхода. Тест на ките снимает Retired автоматически.' })
-        ));
+        if (!kits.length) list.append(el('p', { class: 'acc-hint', text: 'Рангов пока нет.' }));
+        for (const k of kits) list.append(kitRow(k));
+        view.append(section('Киты', list));
 
-        // Скин
-        section.append(skinSection(p));
-
-        // Ссылки
-        section.append(linksSection(p));
-
-        section.append(messageBox());
-        return section;
+        // Скин и ссылки
+        view.append(skinSection(p));
+        view.append(linksSection(p));
+        view.append(messageBox());
+        return view;
     }
 
     function kitRow(k) {
@@ -294,12 +311,12 @@
         let action = null;
         let note = null;
         if (k.canUnretire) {
-            action = el('button', { class: 'acc-btn acc-btn-small', type: 'button', disabled: state.busy, text: 'Выйти из Retired', onclick: () => toggleRetire(k, false) });
+            action = el('button', { class: 'acc-btn acc-btn-small', type: 'button', disabled: state.busy, text: 'Вернуться', 'aria-label': 'Выйти из Retired по киту ' + k.kit, onclick: () => toggleRetire(k, false) });
         } else if (k.canRetire) {
-            action = el('button', { class: 'acc-btn acc-btn-small', type: 'button', disabled: state.busy, text: 'Уйти в Retired', onclick: () => toggleRetire(k, true) });
-            if (k.autoRetireAt) note = 'Авто-Retired после ' + fmtDate(k.autoRetireAt) + ', если не пройти тест';
+            action = el('button', { class: 'acc-btn acc-btn-small', type: 'button', disabled: state.busy, text: 'В Retired', 'aria-label': 'Уйти в Retired по киту ' + k.kit, onclick: () => toggleRetire(k, true) });
+            if (k.autoRetireAt) note = 'Без теста уйдёт в Retired ' + fmtDate(k.autoRetireAt);
         } else if (k.retireAvailableAt) {
-            note = 'Уйти в Retired снова можно с ' + fmtDate(k.retireAvailableAt);
+            note = 'В Retired можно с ' + fmtDate(k.retireAvailableAt);
         }
         return el('div', { class: 'acc-kit' + (k.retired ? ' acc-kit-retired' : '') },
             icon,
@@ -319,16 +336,16 @@
         const grid = el('div', { class: 'acc-skins', role: 'group', 'aria-label': 'Скин' });
         grid.append(el('button', {
             class: 'acc-skin acc-skin-default', type: 'button', 'aria-pressed': String(!p.skin), disabled: state.busy,
-            text: 'По умолчанию', onclick: () => saveFields({ skin: '' }, 'Скин по умолчанию')
+            text: 'Стандарт', onclick: () => { if (p.skin) saveFields({ skin: '' }, 'Скин сброшен'); }
         }));
         for (let n = 1; n <= p.skinMax; n++) {
             const id = 'skin' + n;
             grid.append(el('button', {
                 class: 'acc-skin', type: 'button', 'aria-label': 'Скин ' + n, 'aria-pressed': String(p.skin === id), disabled: state.busy,
-                onclick: () => saveFields({ skin: id }, 'Скин сохранён')
+                onclick: () => { if (p.skin !== id) saveFields({ skin: id }, 'Скин сохранён'); }
             }, el('img', { src: 'assets/skins/' + id + '.png', alt: '', loading: 'lazy', decoding: 'async', onerror: e => { e.target.replaceWith(document.createTextNode(String(n))); } })));
         }
-        return el('div', { class: 'acc-section' }, el('h3', { class: 'acc-h', text: 'Скин' }), grid);
+        return section('Скин', grid);
     }
 
     function validLink(kind, value) {
@@ -339,23 +356,23 @@
             LINK_HOSTS[kind].includes(url.hostname.toLowerCase()) && url.pathname.length > 1;
     }
 
+    function linkField(id, label, placeholder, value) {
+        const input = el('input', { class: 'acc-field-input', id, type: 'url', maxlength: '200', placeholder, value: value || '', autocomplete: 'off', spellcheck: 'false', 'aria-label': label });
+        return { input, row: el('label', { class: 'acc-field', for: id }, el('span', { class: 'acc-field-label', text: label }), input) };
+    }
+
     function linksSection(p) {
-        const yt = el('input', { class: 'acc-input', id: 'accYoutube', type: 'url', maxlength: '200', placeholder: 'https://youtube.com/@канал', value: p.youtube || '', autocomplete: 'off', spellcheck: 'false' });
-        const tg = el('input', { class: 'acc-input', id: 'accTelegram', type: 'url', maxlength: '200', placeholder: 'https://t.me/ник', value: p.telegram || '', autocomplete: 'off', spellcheck: 'false' });
+        const yt = linkField('accYoutube', 'YouTube', 'https://youtube.com/@канал', p.youtube);
+        const tg = linkField('accTelegram', 'Telegram', 'https://t.me/ник', p.telegram);
         const save = () => {
-            const y = yt.value.trim();
-            const t = tg.value.trim();
+            const y = yt.input.value.trim();
+            const t = tg.input.value.trim();
             if (!validLink('youtube', y)) return setMessage('YouTube: нужна ссылка https:// на youtube.com или youtu.be.', 'error');
             if (!validLink('telegram', t)) return setMessage('Telegram: нужна ссылка вида https://t.me/ник.', 'error');
             saveFields({ youtube: y, telegram: t }, 'Ссылки сохранены');
         };
-        return el('div', { class: 'acc-section' },
-            el('h3', { class: 'acc-h', text: 'Ссылки' }),
-            el('label', { class: 'acc-label', for: 'accYoutube', text: 'YouTube' }), yt,
-            el('label', { class: 'acc-label', for: 'accTelegram', text: 'Telegram' }), tg,
-            el('p', { class: 'acc-hint', text: 'Показываются в вашем профиле. Пустое поле убирает ссылку.' }),
-            el('button', { class: 'acc-btn acc-btn-primary', type: 'button', disabled: state.busy, text: 'Сохранить ссылки', onclick: save })
-        );
+        return section('Ссылки', yt.row, tg.row,
+            el('button', { class: 'acc-btn acc-btn-primary acc-btn-block', type: 'button', disabled: state.busy, text: 'Сохранить ссылки', onclick: save }));
     }
 
     // ---------- действия ----------
