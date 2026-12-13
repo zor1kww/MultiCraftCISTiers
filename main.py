@@ -3,7 +3,8 @@
 MultiCraftCISTiers - точка входа сервиса (Render).
 
 Что запускается:
-  - Flask: GET / (health-check), GET /api/players (Elo, мини-игры), GET /api/pts (киты);
+  - Flask: GET / (health-check), GET /api/players (Elo, мини-игры), GET /api/pts (киты),
+    кабинет игрока /api/link/* и /api/me* (bot/account_api.py);
   - Discord-бот (поток): слушает #релей, команды через \\ (\\set_region, \\set_device,
     \\remove_player, \\restore_player, \\tiertest), тиртесты, снимки для сайта,
     итоговые посты в Telegram (через bot/telegram_results.py, requests, без polling);
@@ -45,6 +46,14 @@ except Exception as e:  # noqa: BLE001
 
 app = Flask(__name__)
 api_snapshot.register_routes(app)  # /api/players и /api/pts
+
+# Кабинет игрока подключается защищённо: сбой в нём не должен ронять health-check и снимки.
+try:
+    import account_api
+    account_api.register_routes(app)  # /api/link/start|status, /api/me, /api/me/retire|logout
+except Exception:  # noqa: BLE001
+    traceback.print_exc()
+    print("Кабинет игрока не подключён (см. ошибку выше): сайт и боты работают без него.")
 
 
 @app.route("/")
