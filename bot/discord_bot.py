@@ -35,6 +35,7 @@ import os
 import discord
 from discord.ext import tasks
 
+import accounts
 import api_snapshot
 import db
 import export
@@ -81,6 +82,9 @@ TIMER_SWEEP_INTERVAL_SECONDS = 20
 # Как часто проверяем, не пора ли пересобрать снимок данных для сайта
 # (сама пересборка идёт только если после дуэли что-то изменилось).
 SNAPSHOT_CHECK_INTERVAL_SECONDS = 5
+
+# Как часто проверять неактивность для авто-Retired (accounts.sweep_inactive_retired).
+RETIRED_SWEEP_INTERVAL_SECONDS = 3600
 # Порог "подвисшего" активного матча при старте бота - см. handlers.sweep_stale_matches.
 STALE_MATCH_THRESHOLD_MINUTES = 60
 
@@ -139,6 +143,9 @@ class RelayClient(discord.Client):
             timer_sweep_loop.start(self)
         if not snapshot_loop.is_running():
             snapshot_loop.start(self)
+        # Авто-Retired по неактивности: первый проход сразу при старте, дальше раз в час.
+        if not retired_sweep_loop.is_running():
+            retired_sweep_loop.start(self)
         if db_executor is not None and not admin_exec_loop.is_running():
             admin_exec_loop.start(self)
 
@@ -206,6 +213,14 @@ class RelayClient(discord.Client):
                                 telegram_results.publish_tiertest(self.conn, test_id)
                     elif outcome.action == "tiertest_started" or outcome.detail.get("tiertest"):
                         self.pts_refresher.mark_dirty()
+                    # Раунд засчитанного теста вывел игроков из Retired (тестируемого и/или соперника).
+                    for item in tiertest.pop_unretired():
+                        self.pts_refresher.mark_dirty()
+                        if telegram_results is not None:
+                            try:
+                                telegram_results.publish_retire(item["player"], item["kit"], item["tier"], entering=False)
+                            except Exception as e:  # noqa: BLE001
+                                print(f"[discord] пост о выходе из Retired не отправлен: {e}")
 
 
 @tasks.loop(seconds=TIMER_SWEEP_INTERVAL_SECONDS)
@@ -221,6 +236,30 @@ async def timer_sweep_loop(client: RelayClient):
     if outcomes:
         client.refresher.mark_dirty()
         client.pts_refresher.mark_dirty()
+
+
+@tasks.loop(seconds=RETIRED_SWEEP_INTERVAL_SECONDS)
+async def retired_sweep_loop(client: RelayClient):
+    """Автоматический Retired: киты HT3+ без активности больше 60 дней (accounts.py).
+    Первый проход после внедрения (в settings нет метки) постов не публикует: эти игроки
+    на сайте и так уже показывались как Retired. Дальше каждый автоматический уход
+    публикуется так же, как ручной."""
+    try:
+        changed, first_run = accounts.sweep_inactive_retired(client.conn)
+    except Exception as e:  # noqa: BLE001
+        print(f"[discord] Ошибка авто-Retired: {e}")
+        return
+    if not changed:
+        return
+    print(f"[discord] Авто-Retired: {len(changed)} кит(ов){' (первый проход, без постов)' if first_run else ''}")
+    client.pts_refresher.mark_dirty()
+    if first_run or telegram_results is None:
+        return
+    for item in changed:
+        try:
+            telegram_results.publish_retire(item["player"], item["kit"], item["tier"], entering=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[discord] пост об авто-Retired не отправлен: {e}")
 
 
 @tasks.loop(seconds=SNAPSHOT_CHECK_INTERVAL_SECONDS)
@@ -241,6 +280,13 @@ async def admin_exec_loop(client: RelayClient):
         if db_executor.drain(client.conn):
             client.refresher.mark_dirty()  # админ мог поменять данные - обновить снимок сайта
             client.pts_refresher.mark_dirty()
+        # Retired, изменённый через сайт: пост в Telegram так же, как для команды из чата.
+        for item in accounts.pop_retire_posts():
+            if telegram_results is not None:
+                try:
+                    telegram_results.publish_retire(item["player"], item["kit"], item["tier"], entering=item["entering"])
+                except Exception as e:  # noqa: BLE001
+                    print(f"[discord] пост о Retired (сайт) не отправлен: {e}")
     except Exception as e:
         print(f"[discord] Ошибка выполнения запросов админ-панели: {e}")
 
