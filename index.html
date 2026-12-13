@@ -21,7 +21,7 @@
     <meta name="twitter:image" content="https://zor1kww.github.io/MultiCraftCISTiers/assets/og-image.png">
     <link rel="canonical" href="https://zor1kww.github.io/MultiCraftCISTiers/">
     <link rel="stylesheet" href="css/style.css?v=4.8.0">
-    <link rel="stylesheet" href="css/account.css?v=4.9.0">
+    <link rel="stylesheet" href="css/account.css?v=4.10.0">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -74,18 +74,15 @@
 
 <div class="sidebar" id="sidebar">
     <h3>Навигация</h3>
-    <a href="#" onclick="switchTab('mainPage'); return false;">Главная</a>
     <a href="#" onclick="switchTab('boardTab'); return false;">Рейтинг</a>
     <a href="#" onclick="switchTab('duelsTab'); return false;">Дуэли</a>
-    
-    <a href="#" onclick="switchTab('testingTab'); return false;">Как играть</a>
-    <a href="#" onclick="switchTab('otherInfoTab'); return false;">Другая информация</a>
-    <a href="#" onclick="Account.open(); return false;">Кабинет игрока</a>
-    <a href="https://t.me/MultiCraftCISTiers" target="_blank">Telegram</a>
-    
+    <a href="#" onclick="switchTab('infoTab'); return false;">Информация</a>
+    <a href="#" onclick="Account.open(); return false;">Аккаунт</a>
+
     <div class="theme-toggle-container">
         <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()">Светлая тема</button>
         <button class="theme-toggle-btn" id="inviteBtn" onclick="copyInviteCode()" style="margin-top: 10px;">UA75LL01</button>
+        <a href="https://t.me/MultiCraftCISTiers" target="_blank" rel="noopener" style="margin-top: 10px; margin-bottom: 0;">Telegram</a>
     </div>
 </div>
 
@@ -100,63 +97,9 @@
 </header>
 
 <div class="main-page" id="mainPage" style="display: block;">
-    <div id="homeScreen">
-    <section class="home-hero" id="homeHero" aria-labelledby="homeHeroTitle">
-        <h1 id="homeHeroTitle">Рейтинг PvP-игроков <span>MultiCraft</span></h1>
-
-        <div class="home-search-wrap">
-        <form class="home-search" id="homeSearchForm" onsubmit="submitHomeSearch(event)" role="search">
-            <svg class="home-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <input type="text" id="homeSearchInput" placeholder="Ник игрока" aria-label="Найти игрока по нику" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" oninput="homeSearchTyping(this.value)">
-            <button type="button" class="home-search-clear" id="homeSearchClear" aria-label="Очистить" onclick="clearHomeSearch()" hidden>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-            </button>
-            <button type="submit" class="home-search-go" aria-label="Найти"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </form>
-        <div class="home-search-results" id="homeSearchResults" hidden></div>
-        </div>
-
-        <button type="button" class="home-primary-btn" onclick="openRating('kits', 'all')">Смотреть рейтинг</button>
-        <div class="home-stats"><span><strong id="homePlayersCount">0</strong> игроков</span></div>
-    </section>
-
-
-    <section class="home-section" id="homeLeaders" aria-labelledby="homeLeadersTitle">
-        <div class="home-section-header">
-            <h2 id="homeLeadersTitle">Киты</h2>
-            <button type="button" class="home-text-btn" onclick="openHomeMode('kits', 'all')">Весь топ</button>
-        </div>
-        <div class="home-leaders-list" id="homeTopPlayers"></div>
-    </section>
-
-    <section class="home-section" id="homeActivity" aria-labelledby="homeActivityTitle">
-        <div class="home-section-header">
-            <h2 id="homeActivityTitle">Недавние дуэли</h2>
-            <button type="button" class="home-text-btn" onclick="switchTab('duelsTab')">Все</button>
-        </div>
-        <div class="home-results-list" id="homeRecentDuels"></div>
-    </section>
-
-    <section class="home-section home-modes-section" id="homeModes" aria-labelledby="homeModesTitle">
-        <div class="home-section-header"><h2 id="homeModesTitle">Режимы</h2></div>
-        <h3 class="home-group-title">Kits</h3>
-        <div class="home-mode-grid" id="homeKitsGrid"></div>
-        <h3 class="home-group-title">Games</h3>
-        <div class="home-mode-grid" id="homeGamesGrid"></div>
-    </section>
-
-    <div class="home-footer-actions">
-        <button type="button" class="home-ghost-btn" onclick="switchTab('testingTab')">Как играть</button>
-        <a class="home-ghost-btn" href="https://t.me/MultiCraftCISTiers" target="_blank" rel="noopener">Telegram</a>
-    </div>
-</div>
-
-<div id="boardScreen" hidden>
+<div id="boardScreen">
 <div class="hero" id="leaderboard">
         <div class="board-top">
-        <button type="button" class="back-btn" onclick="navigate('')" aria-label="На главную">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <nav class="rating-tabs" aria-label="Система рейтинга">
             <button type="button" class="rating-tab active" data-rating="kits" aria-pressed="true" onclick="setRatingSystem('kits')">Kits</button>
             <button type="button" class="rating-tab" data-rating="games" aria-pressed="false" onclick="setRatingSystem('games')">Games</button>
@@ -168,6 +111,20 @@
         </div>
 
         
+
+        <div class="board-search">
+        <div class="home-search-wrap">
+        <form class="home-search" id="homeSearchForm" onsubmit="submitHomeSearch(event)" role="search">
+            <svg class="home-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input type="text" id="homeSearchInput" placeholder="Ник игрока" aria-label="Найти игрока по нику" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" oninput="homeSearchTyping(this.value)">
+            <button type="button" class="home-search-clear" id="homeSearchClear" aria-label="Очистить" onclick="clearHomeSearch()" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+            </button>
+            <button type="submit" class="home-search-go" aria-label="Найти"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </form>
+        <div class="home-search-results" id="homeSearchResults" hidden></div>
+        </div>
+        </div>
 
         <section class="rating-panel" id="kitsPanel" aria-label="Рейтинг Kits PTS">
             <div class="chips" id="kitsChipsRow" role="tablist" aria-label="Кит"></div>
@@ -243,7 +200,8 @@
     <div class="duels-list duels-list-global" id="globalDuelsList"></div>
 </div>
 
-<div class="tab-content" id="testingTab" style="display: none;">
+<div class="tab-content" id="infoTab" style="display: none;">
+<div class="info-part" id="testingTab">
     <h2 class="section-title" id="testingHubTitle">Как играть</h2>
     <p class="hub-intro" id="testingHubIntro">Выберите раздел, чтобы узнать, как устроены ранговые дуэли и рейтинг Elo.</p>
 
@@ -485,7 +443,7 @@
 <!-- ============================================================
      ВКЛАДКА "ДРУГАЯ ИНФОРМАЦИЯ" — 4 карточки-обложки
      ============================================================ -->
-<div class="tab-content" id="otherInfoTab" style="display: none;">
+<div class="info-part" id="otherInfoTab">
         <h2 class="section-title" id="otherInfoHubTitle">Другая информация</h2>
     <p class="hub-intro" id="otherInfoHubIntro">Выберите раздел, чтобы узнать подробности.</p>
 
@@ -920,6 +878,7 @@
         </div>
     </div>
 </div>
+</div><!-- /infoTab -->
 
 <div class="sheet-backdrop" id="filterBackdrop" hidden onclick="closeFilterSheet()"></div>
 <div class="sheet" id="filterSheet" hidden role="dialog" aria-label="Фильтры">
@@ -936,9 +895,9 @@
 </div>
 
 <script src="js/config.js?v=4.8.0"></script>
-<script src="js/main.js?v=4.8.0"></script>
+<script src="js/main.js?v=4.10.0"></script>
 <script src="js/classic.js?v=4.9.0"></script>
 <script src="js/pts-loader.js?v=4.8.0"></script>
-<script src="js/account.js?v=4.9.0"></script>
+<script src="js/account.js?v=4.10.0"></script>
 </body>
 </html>
