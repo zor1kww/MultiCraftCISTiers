@@ -63,7 +63,7 @@
         const timer = setTimeout(() => controller.abort(), opts.timeout || NORMAL_TIMEOUT_MS);
         try {
             const headers = {};
-            if (body !== undefined) headers['Content-Type'] = 'application/json';
+            if (body !== undefined) headers['Content-Type'] = 'text/plain';
             if (opts.auth && state.token) headers['Authorization'] = 'Bearer ' + state.token;
             const response = await fetch(apiBase() + path, {
                 method,
