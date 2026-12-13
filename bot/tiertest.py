@@ -9,12 +9,17 @@
 закрывает тест; повышение - когда пройдены все нужные игры.
 
 Штрафные очки получает только тот, кто написал команду. 2.0 очка в цикле - понижение.
+
+Retired: тест можно проходить и в Retired. Первый засчитанный раунд теста снимает Retired
+и с тестируемого, и с соперника при любом исходе (повышение, понижение, без сдвига).
+Игнорируемые раунды (ранг не подходит, игра уже зачтена и т.п.) Retired не снимают.
 """
 
 import json
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import accounts
 import db
 import tiertest_config as C
 
@@ -29,6 +34,17 @@ def pop_finished() -> list:
     ids = _finished_ids[:]
     _finished_ids.clear()
     return ids
+
+
+# Игроки, которых раунд теста только что вывел из Retired: {"player", "kit", "tier"}.
+# Бот забирает их через pop_unretired() и публикует пост "выходит из Retired".
+_unretired: list = []
+
+
+def pop_unretired() -> list:
+    items = _unretired[:]
+    _unretired.clear()
+    return items
 
 
 # ==========================================
@@ -95,9 +111,10 @@ def get_rating(conn, player_id: int, kit: str):
 
 def set_rating(conn, player_id: int, kit: str, tier: str, now: datetime) -> None:
     conn.execute(
-        "INSERT INTO pts_ratings (player_id, kit, tier, set_date, retired) VALUES (?, ?, ?, ?, 0) "
-        "ON CONFLICT (player_id, kit) DO UPDATE SET tier = excluded.tier, set_date = excluded.set_date",
-        (player_id, kit, tier, now.date().isoformat()),
+        "INSERT INTO pts_ratings (player_id, kit, tier, set_date, retired, last_test_at) VALUES (?, ?, ?, ?, 0, ?) "
+        "ON CONFLICT (player_id, kit) DO UPDATE SET tier = excluded.tier, set_date = excluded.set_date, "
+        "last_test_at = excluded.last_test_at",
+        (player_id, kit, tier, now.date().isoformat(), _iso(now)),
     )
 
 
@@ -162,9 +179,7 @@ def start_tiertest(conn, player_name: str, kit_raw: str, now: Optional[datetime]
         return "tiertest_excluded", {"player": player_name}
 
     expire_old(conn, now)
-    current, retired = get_rating(conn, player_id, kit)
-    if retired:
-        return "tiertest_retired", {"player": player_name, "kit": kit}
+    current, _retired = get_rating(conn, player_id, kit)   # Retired тест не блокирует: первый раунд снимет его
 
     active = conn.execute(
         "SELECT id, expires_at FROM tiertests WHERE player_id = ? AND kit = ? AND status = 'active'", (player_id, kit)
@@ -263,15 +278,25 @@ def _slot_done(conn, test: dict, relation: str) -> bool:
     return row is not None
 
 
+def _on_participation(conn, test: dict, opponent_id: int, now: datetime) -> None:
+    """Участие в засчитанном раунде теста: отметка активности и выход из Retired у обоих
+    (без commit - коммитит _count_round)."""
+    for pid in (test["player_id"], opponent_id):
+        accounts.touch_test_activity(conn, pid, test["kit"], now)
+        released = accounts.release_retired(conn, pid, test["kit"], source="tiertest", now=now)
+        if released is not None:
+            _unretired.append(released)
+
+
 def _count_round(conn, test: dict, opponent_id: int, tester_won: bool, now: datetime) -> Optional[dict]:
     kit = test["kit"]
     tester_id = test["player_id"]
-    opp_tier, opp_retired = get_rating(conn, opponent_id, kit)
+    opp_tier, _opp_retired = get_rating(conn, opponent_id, kit)
     base = {"tiertest_id": test["id"], "player": _name(conn, tester_id), "opponent": _name(conn, opponent_id), "kit": kit}
     # Игрок без ранга может получить первый ранг, выиграв у соперника тоже без ранга.
     tester_unranked = test["current_tier"] is None
-    if opp_retired or (opp_tier is None and not tester_unranked):
-        return {**base, "event": "round_ignored", "reason": "у соперника нет активного ранга на ките"}
+    if opp_tier is None and not tester_unranked:
+        return {**base, "event": "round_ignored", "reason": "у соперника нет ранга на ките"}
 
     relation = _relation_for(test, opp_tier, opponent_id)
     if relation is None:
@@ -308,6 +333,9 @@ def _count_round(conn, test: dict, opponent_id: int, tester_won: bool, now: date
         )
         game = conn.execute("SELECT * FROM tiertest_games WHERE tiertest_id = ? AND opponent_id = ? AND status = 'open'",
                             (test["id"], opponent_id)).fetchone()
+
+    # Раунд засчитан: оба участника выходят из Retired (если были в нём) и отмечаются как активные.
+    _on_participation(conn, test, opponent_id, now)
 
     wins_player = game["wins_player"] + (1 if tester_won else 0)
     wins_opponent = game["wins_opponent"] + (0 if tester_won else 1)
