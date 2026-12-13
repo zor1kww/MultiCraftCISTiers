@@ -85,3 +85,9 @@
 @media (prefers-reduced-motion: reduce) {
     .acc-btn, .acc-skin, .acc-input, .player-link { transition: none; }
 }
+
+/* Страница "Информация" = "Как играть" + "Другая информация" (две части одной вкладки) */
+.info-part + .info-part { margin-top: 40px; }
+
+/* Поиск игрока в рейтинге (раньше был на главной странице) */
+.board-search { margin: 0 0 14px; }
