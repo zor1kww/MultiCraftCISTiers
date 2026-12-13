@@ -804,23 +804,21 @@ function showTab(tabId) {
     });
     
     if (tabId === 'mainPage' || tabId === 'boardTab') {
+        // Главной страницы нет: и "mainPage" (старые ссылки), и "boardTab" открывают рейтинг
         if (mp) mp.style.display = 'block';
-        // Внутри главной страницы два экрана: главная и рейтинг
-        const homeScreen = document.getElementById('homeScreen');
         const boardScreen = document.getElementById('boardScreen');
-        const isBoard = tabId === 'boardTab';
-        if (homeScreen) homeScreen.hidden = isBoard;
-        if (boardScreen) boardScreen.hidden = !isBoard;
-        if (isBoard) syncRatingUI();
-        renderHome();
+        if (boardScreen) boardScreen.hidden = false;
+        syncRatingUI();
     } else {
         const target = document.getElementById(tabId);
         if (target) target.style.display = 'block';
 
-        // При входе в "Тестирование" / "Другую информацию" всегда
-        // показываем сетку карточек, а не ранее открытую деталь
-        if (tabId === 'testingTab') resetHubGrid('testingHubGrid');
-        if (tabId === 'otherInfoTab') resetHubGrid('otherInfoHubGrid');
+        // При входе в "Информацию" всегда показываем сетки карточек обеих частей
+        // ("Как играть" и "Другая информация"), а не ранее открытую деталь
+        if (tabId === 'infoTab') {
+            resetHubGrid('testingHubGrid');
+            resetHubGrid('otherInfoHubGrid');
+        }
         if (tabId === 'duelsTab') renderGlobalDuels();
     }
     window.scrollTo(0, 0);
@@ -828,10 +826,11 @@ function showTab(tabId) {
 
 // ==========================================
 // МАРШРУТЫ: адрес после # -> экран. Работает кнопка "Назад" браузера.
-// "" - главная, #rating - рейтинг, #duels, #start, #info - разделы
+// "" - рейтинг (главной страницы больше нет), #duels - дуэли, #info (и старый #start) - информация
 // ==========================================
-const ROUTE_TO_TAB = { '': 'mainPage', kits: 'boardTab', games: 'boardTab', rating: 'boardTab', duels: 'duelsTab', start: 'testingTab', info: 'otherInfoTab' };
-const TAB_TO_ROUTE = { mainPage: '', boardTab: 'kits', duelsTab: 'duels', testingTab: 'start', otherInfoTab: 'info' };
+const ROUTE_TO_TAB = { '': 'boardTab', kits: 'boardTab', games: 'boardTab', rating: 'boardTab', duels: 'duelsTab', start: 'infoTab', info: 'infoTab' };
+// testingTab / otherInfoTab - старые имена: теперь это две части страницы "Информация"
+const TAB_TO_ROUTE = { mainPage: '', boardTab: 'kits', duelsTab: 'duels', infoTab: 'info', testingTab: 'info', otherInfoTab: 'info' };
 
 function currentRoute() {
     return location.hash.replace(/^#\/?/, '');
@@ -865,13 +864,13 @@ function applyRoute() {
     }
     if (route === 'games') window.activeRating = 'games';
     if (route === 'kits' || route === 'rating') window.activeRating = 'kits';
-    showTab(ROUTE_TO_TAB.hasOwnProperty(route) ? ROUTE_TO_TAB[route] : 'mainPage');
+    showTab(ROUTE_TO_TAB.hasOwnProperty(route) ? ROUTE_TO_TAB[route] : 'boardTab');
 }
 
 // Переход на маршрут: меняет адрес (запись в истории браузера) и показывает экран
 function navigate(route) {
     if (currentRoute() === route) { applyRoute(); return; }
-    location.hash = route;   // пустой маршрут оставляет "#" - это главная
+    location.hash = route;   // пустой маршрут оставляет "#" - открывается рейтинг
 }
 
 function switchTab(tabId) {
@@ -912,6 +911,19 @@ function resetHubGrid(gridId) {
     tab.querySelectorAll('.hub-detail').forEach(detail => {
         detail.classList.remove('active');
     });
+    showAllInfoParts();
+}
+
+// Страница "Информация" состоит из двух частей (.info-part). Пока открыта деталь одной из них,
+// вторая скрыта, чтобы под статьёй не висели чужие карточки.
+function showAllInfoParts() {
+    document.querySelectorAll('.info-part').forEach(part => { part.style.display = ''; });
+}
+
+function showOnlyInfoPartOf(grid) {
+    document.querySelectorAll('.info-part').forEach(part => {
+        part.style.display = (grid && part.contains(grid)) ? '' : 'none';
+    });
 }
 
 // Открывает конкретную карточку (по data-target), пряча сетку
@@ -931,6 +943,7 @@ function openHubDetail(gridId, detailId) {
 
     const detail = document.getElementById(detailId);
     if (detail) detail.classList.add('active');
+    showOnlyInfoPartOf(grid);
 
     // Таблица рангов собирается динамически — на случай если карточку открыли впервые
     if (detailId === 'hubElo' && typeof buildEloTable === 'function') {
@@ -952,6 +965,7 @@ function closeHubDetail(gridId, detailId) {
         const el = document.getElementById(id);
         if (el) el.style.display = '';
     });
+    showAllInfoParts();
 
     window.scrollTo(0, 0);
 }
@@ -1586,6 +1600,6 @@ function initSite() {
 
         // Ссылки из Classic PTS ведут сюда сразу на нужную вкладку (?tab=...)
         const tab = new URLSearchParams(location.search).get('tab');
-        if (['duelsTab', 'testingTab', 'otherInfoTab'].includes(tab)) switchTab(tab);
+        if (['duelsTab', 'infoTab', 'testingTab', 'otherInfoTab'].includes(tab)) switchTab(tab);
     }
 }
