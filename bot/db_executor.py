@@ -12,10 +12,11 @@ import threading
 
 
 class _Call:
-    __slots__ = ("fn", "done", "result", "error", "cancelled")
+    __slots__ = ("fn", "done", "result", "error", "cancelled", "mutates")
 
-    def __init__(self, fn):
+    def __init__(self, fn, mutates=True):
         self.fn = fn
+        self.mutates = mutates
         self.done = threading.Event()
         self.result = None
         self.error = None
@@ -25,13 +26,16 @@ class _Call:
 _queue: "queue.Queue[_Call]" = queue.Queue()
 
 
-def run_on_db_thread(fn, timeout: float = 15.0):
+def run_on_db_thread(fn, timeout: float = 15.0, mutates: bool = True):
     """Выполняет fn(conn) в потоке БД и возвращает результат (исключение
     из fn пробрасывается). TimeoutError - поток БД не ответил вовремя;
     такой вызов помечается отменённым и позже выполнен НЕ будет, чтобы
     действие админа не сработало с опозданием, когда он уже увидел
-    ошибку."""
-    call = _Call(fn)
+    ошибку.
+
+    mutates=False - вызов только читает (кабинет игрока опрашивает сервер раз в пару
+    секунд): такие вызовы не заставляют бота пересобирать снимки для сайта."""
+    call = _Call(fn, mutates)
     _queue.put(call)
     if not call.done.wait(timeout):
         call.cancelled = True
@@ -42,8 +46,10 @@ def run_on_db_thread(fn, timeout: float = 15.0):
 
 
 def drain(conn, limit: int = 50) -> int:
-    """Вызывается из потока Discord: выполняет накопившиеся вызовы."""
+    """Вызывается из потока Discord: выполняет накопившиеся вызовы. Возвращает число
+    выполненных вызовов, МЕНЯЮЩИХ данные (по ним бот решает, что снимки устарели)."""
     handled = 0
+    changed = 0
     while handled < limit:
         try:
             call = _queue.get_nowait()
@@ -52,10 +58,12 @@ def drain(conn, limit: int = 50) -> int:
         handled += 1
         if call.cancelled:
             continue
+        if call.mutates:
+            changed += 1
         try:
             call.result = call.fn(conn)
         except Exception as e:  # возвращаем вызвавшему, а не роняем поток Discord
             call.error = e
         finally:
             call.done.set()
-    return handled
+    return changed
