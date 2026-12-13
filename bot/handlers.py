@@ -16,10 +16,12 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Optional
 
+import accounts
 import db
+import link_auth
 from relay_parser import (
-    DeviceSet, DuelStarted, PlayerConnected, RetireChange, PlayerDied, PlayerDisconnected,
-    PlayerRemoved, PlayerRestored, RegionSet, TierTestRequested,
+    DeviceSet, DuelStarted, LinkConfirm, PlayerConnected, RetireChange, PlayerDied, PlayerDisconnected,
+    PlayerRemoved, PlayerRestored, RegionSet, TierTestRequested, Unlink,
 )
 import tiertest
 
@@ -81,6 +83,13 @@ def handle_event(conn, event) -> Outcome:
         return Outcome(code, detail)
     if isinstance(event, RetireChange):
         return _handle_retire_change(conn, event)
+    if isinstance(event, LinkConfirm):
+        # detail без кода: в логи бота код не попадает (он виден в чате, но незачем множить копии)
+        code, detail = link_auth.confirm_link(conn, event.player, event.code)
+        return Outcome(code, detail)
+    if isinstance(event, Unlink):
+        code, detail = link_auth.unlink_player(conn, event.player, source="chat")
+        return Outcome(code, detail)
     raise TypeError(f"неизвестный тип события: {type(event)!r}")
 
 
@@ -214,72 +223,26 @@ def _handle_player_disconnected(conn, event: PlayerDisconnected) -> Outcome:
 
 
 def _handle_region_set(conn, event: RegionSet) -> Outcome:
-    region = normalize_region(event.region)
     target = event.target or event.player
 
     if event.target is not None and not _is_admin(event.player):
         # Ставить регион другим могут только админы.
         return Outcome("region_denied", {"player": event.player, "target": event.target})
 
-    if region is None:
-        # Игроку в игре ответить нельзя, поэтому опечатка просто не
-        # применяется (видно только в логе бота).
-        return Outcome("region_invalid", {"player": event.player, "region": event.region})
-
-    # Игрока создаём, если его ещё нет: регион не должен потеряться, пока
-    # он не сыграл дуэль. Без дуэлей на сайт он не попадает (см. export).
-    player_id = db.get_or_create_player(conn, target)
-    previous = db.set_player_region(conn, player_id, region)
-    return Outcome("region_set", {
-        "player": target, "set_by": event.player, "region": region, "previous": previous,
-    })
+    # Проверка кода региона, создание игрока (регион не должен потеряться, пока он не
+    # сыграл), запись и аудит - в accounts.set_region (общий путь с сайтом).
+    # Опечатка (region_invalid) игроку в игре не показывается, видна только в логе бота.
+    code, detail = accounts.set_region(conn, target, event.region, source="chat", actor=event.player)
+    return Outcome(code, detail)
 
 
-RETIRE_COOLDOWN_DAYS = 30   # повторно уйти в Retired можно через месяц после выхода
-RETIRE_MAX_TIER_SUFFIX = "123"  # Retired только на рангах 1-3 (HT/LT/MT)
+# Правила Retired (ранг HT3+, кулдаун 30 дней, аудит) живут в accounts.py - общий путь с сайтом.
+RETIRE_COOLDOWN_DAYS = accounts.RETIRE_COOLDOWN_DAYS
 
 
 def _handle_retire_change(conn, event: "RetireChange") -> Outcome:
-    base = {"player": event.player, "kit": event.kit}
-    kit = tiertest.resolve_kit(event.kit)
-    if kit is None:
-        return Outcome("retire_kit_invalid", base)
-    player_id = db.find_player_id(conn, event.player)
-    row = None
-    if player_id is not None:
-        row = conn.execute(
-            "SELECT tier, retired, retired_changed_at FROM pts_ratings WHERE player_id = ? AND kit = ?",
-            (player_id, kit),
-        ).fetchone()
-    if row is None:
-        return Outcome("retire_no_rating", {**base, "kit": kit})
-    tier, retired, changed_at = row["tier"], bool(row["retired"]), row["retired_changed_at"]
-    now = tiertest._now()
-    detail = {**base, "kit": kit, "tier": tier}
-
-    if event.retire:
-        if retired:
-            return Outcome("retire_already", detail)
-        if tier[-1] not in RETIRE_MAX_TIER_SUFFIX:
-            return Outcome("retire_tier_too_high", detail)
-        if changed_at and (now - tiertest._parse(changed_at)).days < RETIRE_COOLDOWN_DAYS:
-            detail["available_at"] = (tiertest._parse(changed_at) + timedelta(days=RETIRE_COOLDOWN_DAYS)).isoformat()
-            return Outcome("retire_cooldown", detail)
-        conn.execute(
-            "UPDATE pts_ratings SET retired = 1, retired_changed_at = ? WHERE player_id = ? AND kit = ?",
-            (tiertest._iso(now), player_id, kit),
-        )
-        conn.commit()
-        return Outcome("retired_set", detail)
-
-    if not retired:
-        return Outcome("unretire_not_retired", detail)
-    conn.execute(
-        "UPDATE pts_ratings SET retired = 0, retired_changed_at = ? WHERE player_id = ? AND kit = ?",
-        (tiertest._iso(now), player_id, kit),
-    )
-    conn.commit()
-    return Outcome("unretired", detail)
+    code, detail = accounts.set_retired(conn, event.player, event.kit, event.retire, source="chat")
+    return Outcome(code, detail)
 
 
 def _handle_device_set(conn, event: DeviceSet) -> Outcome:
