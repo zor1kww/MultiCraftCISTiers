@@ -134,7 +134,7 @@ def register_routes(app, runner=None, limiter=None) -> None:
         return reply({"error": "rate_limited"}, 429)
 
     def body():
-        data = request.get_json(silent=True, force=True)
+        data = request.get_json(silent=True, force=True)   # тело приходит как text/plain (см. js/account.js)
         return data if isinstance(data, dict) else None
 
     def bearer():
