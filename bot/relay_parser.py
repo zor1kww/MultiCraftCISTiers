@@ -52,6 +52,10 @@ r"""
       \remove_player ник
       \restore_player ник
       \tiertest КИТ   (запуск тиртеста, см. tiertest.py)
+
+  Команды аккаунта (пишет сам игрок, формат тот же):
+      \link КОД    (подтвердить вход на сайт, см. link_auth.py)
+      \unlink      (закрыть все сессии сайта)
 """
 
 import re
@@ -138,6 +142,13 @@ _RE_TIERTEST = re.compile(
 _RE_RESTORE_PLAYER = re.compile(
     _CMD_PREFIX + _CMD_SLASH + r'restore_player\s+(?P<target>' + _NICK + r')\s*$', re.IGNORECASE,
 )
+# \link КОД / \unlink - вход на сайт (link_auth.py). Код - буквы и цифры, регистр не важен.
+_RE_LINK = re.compile(
+    _CMD_PREFIX + _CMD_SLASH + r'link\s+(?P<code>[A-Za-z0-9]{4,12})\s*$', re.IGNORECASE,
+)
+_RE_UNLINK = re.compile(
+    _CMD_PREFIX + _CMD_SLASH + r'unlink\s*$', re.IGNORECASE,
+)
 
 
 # ==========================================
@@ -206,8 +217,20 @@ class TierTestRequested:
     kit: str      # как написал игрок; кит проверяет tiertest.py
 
 
+@dataclass(frozen=True)
+class LinkConfirm:
+    player: str   # отправитель строки (ник ставит игровой сервер)
+    code: str     # как написал игрок; проверяет link_auth.py
+
+
+@dataclass(frozen=True)
+class Unlink:
+    player: str
+
+
 Event = Union[DuelStarted, PlayerDied, PlayerConnected, PlayerDisconnected, RegionSet,
-              DeviceSet, PlayerRemoved, PlayerRestored, TierTestRequested, RetireChange]
+              DeviceSet, PlayerRemoved, PlayerRestored, TierTestRequested, RetireChange,
+              LinkConfirm, Unlink]
 
 
 # ==========================================
@@ -236,6 +259,18 @@ def parse_player_command(text: str):
     if not m:
         return None
     return RetireChange(m.group('player'), m.group('kit'), m.group('cmd').lower() == 'retire')
+
+
+def parse_account_command(text: str):
+    """\\link КОД / \\unlink или None."""
+    text = _normalize(text)
+    m = _RE_LINK.match(text)
+    if m:
+        return LinkConfirm(m.group('player'), m.group('code'))
+    m = _RE_UNLINK.match(text)
+    if m:
+        return Unlink(m.group('player'))
+    return None
 
 
 def parse_admin_command(text: str):
@@ -386,6 +421,10 @@ class RelayParser:
             return event
 
         event = parse_player_command(text)
+        if event is not None:
+            return event
+
+        event = parse_account_command(text)
         if event is not None:
             return event
 
