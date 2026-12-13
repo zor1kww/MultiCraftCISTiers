@@ -39,6 +39,7 @@ parseTierInfo, collectGlobalDuels, getTierBadge и т.д.) написан под
 отдельный способ его указывать (например, через /admin-панель).
 """
 
+import accounts
 import elo
 
 
@@ -151,7 +152,8 @@ def build_pts_export(conn, history_limit=None) -> list:
     Не попадают: PC-игроки и скрытые админом (как и в Elo), игроки без рангов.
     """
     players = conn.execute(
-        "SELECT id, name, region FROM players WHERE COALESCE(device, '') != 'PC' AND removed = 0 ORDER BY name COLLATE NOCASE"
+        "SELECT id, name, region, skin, youtube, telegram FROM players "
+        "WHERE COALESCE(device, '') != 'PC' AND removed = 0 ORDER BY name COLLATE NOCASE"
     ).fetchall()
     ratings, history, penalties = {}, {}, {}
     for r in conn.execute("SELECT player_id, kit, tier, set_date, retired FROM pts_ratings").fetchall():
@@ -179,11 +181,24 @@ def build_pts_export(conn, history_limit=None) -> list:
         matches = history.get(p["id"], [])
         if history_limit:
             matches = matches[-history_limit:]
-        result.append({
+        item = {
             "name": p["name"],
             "region": p["region"] or "",
             "tiers": tiers,
             "matchHistory": matches,
             "penaltyByKit": penalties.get(p["id"], {}),
-        })
+        }
+        # Кабинет игрока. Значения из БД проверяются ещё раз при выдаче: сайт им не доверяет,
+        # а база могла быть поправлена руками. Пустые поля в ответ не попадают.
+        skin = accounts.skin_path(p["skin"])
+        if skin:
+            item["skin"] = skin
+        links = {}
+        for kind in ("youtube", "telegram"):
+            ok, url = accounts.normalize_link(kind, p[kind])
+            if ok and url:
+                links[kind] = url
+        if links:
+            item["links"] = links
+        result.append(item)
     return result
