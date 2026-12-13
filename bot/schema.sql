@@ -15,7 +15,12 @@ CREATE TABLE IF NOT EXISTS players (
     -- 'MOBILE'; NULL = не отмечен (считается мобильным).
     device      TEXT,
     -- 1 = скрыт из топа админом (remove_player): твинк, пкшер и т.п.
-    removed     INTEGER NOT NULL DEFAULT 0
+    removed     INTEGER NOT NULL DEFAULT 0,
+    -- Кабинет игрока: id скина из каталога assets/skins/ ('skin3') и ссылки.
+    -- Значения проверяет сервер (accounts.py / API), фронт им не доверяет.
+    skin        TEXT,
+    youtube     TEXT,
+    telegram    TEXT
 );
 
 -- Эло отдельно по каждому киту (не общее на игрока). Строка создаётся
@@ -119,6 +124,9 @@ CREATE TABLE IF NOT EXISTS pts_ratings (
     set_date           TEXT NOT NULL,
     retired            INTEGER NOT NULL DEFAULT 0,
     retired_changed_at TEXT,
+    -- Последнее участие в засчитанном раунде тиртеста на этом ките (как тестируемый
+    -- или соперник) или смена ранга. От неё считается неактивность для авто-Retired.
+    last_test_at       TEXT,
     PRIMARY KEY (player_id, kit)
 );
 
@@ -185,3 +193,29 @@ CREATE TABLE IF NOT EXISTS tiertest_games (
     updated_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tiertest_games_test ON tiertest_games (tiertest_id, opponent_id);
+
+-- ==========================================
+-- Аккаунты игроков: привязка ника через игровой чат (\link КОД) и сессии сайта.
+-- Публичный код пишется в чат и виден всем, поэтому статус и токен выдаются только
+-- тому, кто знает приватный poll_secret (в БД - только его хэш).
+-- ==========================================
+CREATE TABLE IF NOT EXISTS link_codes (
+    code         TEXT PRIMARY KEY,
+    player_id    INTEGER NOT NULL REFERENCES players(id),
+    secret_hash  TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    expires_at   TEXT NOT NULL,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'confirmed', 'consumed'))
+);
+CREATE INDEX IF NOT EXISTS idx_link_codes_player ON link_codes (player_id, status);
+
+-- Токен сессии хранится только в виде хэша (sha256), срок жизни 30 дней.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash   TEXT PRIMARY KEY,
+    player_id    INTEGER NOT NULL REFERENCES players(id),
+    created_at   TEXT NOT NULL,
+    expires_at   TEXT NOT NULL,
+    last_used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_player ON sessions (player_id);
