@@ -157,7 +157,7 @@
             el('div', { class: 'modal-card acc-card' },
                 el('div', { class: 'modal-header' },
                     el('div', { class: 'modal-title-box' },
-                        el('h2', { id: 'accTitle', text: 'Кабинет игрока' }),
+                        el('h2', { id: 'accTitle', text: 'Аккаунт' }),
                         el('p', { id: 'accSub', text: '' })
                     ),
                     el('button', { class: 'close-modal-btn', type: 'button', 'aria-label': 'Закрыть', text: '✕', onclick: close })
