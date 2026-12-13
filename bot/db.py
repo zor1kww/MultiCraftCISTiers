@@ -197,6 +197,12 @@ def _split_sql_statements(script: str) -> list:
 _PLAYER_MIGRATIONS = (
     "ALTER TABLE players ADD COLUMN device TEXT",
     "ALTER TABLE players ADD COLUMN removed INTEGER NOT NULL DEFAULT 0",
+    # кабинет игрока
+    "ALTER TABLE players ADD COLUMN skin TEXT",
+    "ALTER TABLE players ADD COLUMN youtube TEXT",
+    "ALTER TABLE players ADD COLUMN telegram TEXT",
+    # авто-Retired: последнее участие в тиртесте (таблица pts_ratings, не players)
+    "ALTER TABLE pts_ratings ADD COLUMN last_test_at TEXT",
 )
 
 
