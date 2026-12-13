@@ -42,7 +42,7 @@ import link_auth
 
 ACCOUNT_PREFIXES = ("/api/link/", "/api/me")
 MAX_BODY_BYTES = 16 * 1024
-DB_TIMEOUT_SECONDS = 8.0
+DB_TIMEOUT_SECONDS = 20.0
 
 # (попыток, окно в секундах) на один IP
 LIMITS = {
