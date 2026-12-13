@@ -35,17 +35,20 @@ const tierColors = {
 // Порядок от высшего к низшему: HT1 > MT1 > LT1 > HT2 > MT2 > LT2 > ...
 const TIER_ORDER = ['HT1', 'MT1', 'LT1', 'HT2', 'MT2', 'LT2', 'HT3', 'MT3', 'LT3', 'HT4', 'MT4', 'LT4', 'HT5', 'MT5', 'LT5'];
 
-// Retired-статус (ручной или автоматический по сроку) возможен только
-// начиная с HT3 и выше: HT1, LT1, HT2, LT2, HT3.
-// Retired возможен на рангах 1-3 любой серии (HT, MT, LT).
-const RETIRED_ELIGIBLE_TIERS = TIER_ORDER.slice(0, TIER_ORDER.indexOf('LT3') + 1);
+// Retired-статус (ручной или автоматический по неактивности) возможен только
+// на рангах HT1, MT1, LT1, HT2, MT2, LT2, HT3. Ниже (MT3 и дальше) он не действует.
+// Ту же границу держит сервер (bot/accounts.py, RETIRE_MIN_TIER).
+const RETIRED_ELIGIBLE_TIERS = TIER_ORDER.slice(0, TIER_ORDER.indexOf('HT3') + 1);
 // Высокие результаты: от HT1 до HT3.
 const HIGH_RESULT_TIERS = TIER_ORDER.slice(0, TIER_ORDER.indexOf('HT3') + 1);
 
-// Через сколько дней без пересдачи кит автоматически считается Retired
+// Через сколько дней без теста кит автоматически уходит в Retired. Само решение принимает
+// сервер (bot/accounts.py, sweep_inactive_retired) и отдаёт готовый флаг retired, поэтому
+// в parseTierInfo дата больше не используется: иначе вышедший из Retired игрок продолжал бы
+// выглядеть как Retired, пока дата теста старая. Число 60 здесь - для справки и для isDateExpired.
 const RETIRED_AUTO_DAYS = 60;
 
-// Проверка: истёк ли срок с даты последнего теста по киту (>60 дней)
+// Проверка: истёк ли срок с даты последнего теста по киту (>60 дней). Для Retired не используется.
 function isDateExpired(dateStr) {
     if (!dateStr) return false;
     const testDate = new Date(dateStr);
@@ -132,8 +135,7 @@ function parseTierInfo(tierData) {
     // записано в базе (защита от рассинхрона/старых данных)
     const eligibleForRetired = RETIRED_ELIGIBLE_TIERS.includes(tier);
 
-    const autoRetiredByDate = eligibleForRetired && isDateExpired(testDate);
-    const isRetired = eligibleForRetired && (manualRetired || autoRetiredByDate);
+    const isRetired = eligibleForRetired && manualRetired;
 
     // Безопасное получение очков
     const activePts = (typeof tierPoints !== 'undefined') ? tierPoints : {};
@@ -276,6 +278,32 @@ function openProfileByName(playerName) {
 // 3. ОКНА ПРОФИЛЕЙ (МОДАЛЬНЫЕ ОКНА)
 // ==========================================
 
+// Ссылки профиля (YouTube/Telegram) приходят из кабинета игрока. Сервер их уже проверил,
+// но сайт перепроверяет сам: только https и точные домены, без логина и порта.
+const PROFILE_LINK_HOSTS = {
+    youtube: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'],
+    telegram: ['t.me']
+};
+const PROFILE_LINK_LABELS = { youtube: 'YouTube', telegram: 'Telegram' };
+
+function safeProfileLink(kind, value) {
+    if (typeof value !== 'string' || value.length > 200 || !PROFILE_LINK_HOSTS[kind]) return null;
+    let url;
+    try { url = new URL(value); } catch (e) { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    if (!PROFILE_LINK_HOSTS[kind].includes(url.hostname.toLowerCase())) return null;
+    return url.href;
+}
+
+function profileLinksHTML(player) {
+    const links = (player && player.links) || {};
+    return ['youtube', 'telegram'].map(kind => {
+        const href = safeProfileLink(kind, links[kind]);
+        if (!href) return '';
+        return `<a class="player-meta-tag player-link player-link-${kind}" href="${escapeHTML(href)}" target="_blank" rel="noopener nofollow">${PROFILE_LINK_LABELS[kind]}</a>`;
+    }).join('');
+}
+
 // Открытие детального профиля игрока в модальном окне
 function openProfile(idx, filteredPlayersJSON) {
     try {
@@ -292,12 +320,12 @@ function openProfile(idx, filteredPlayersJSON) {
         if (!player) return;
         
         const modalName = document.getElementById('modalPlayerName');
-        if (modalName) modalName.innerHTML = player.name;
+        if (modalName) modalName.textContent = player.name;
         
         // Генерация красивых тегов оформления для профиля в ряд
         let metaHTML = '';
         if (player.region) {
-            metaHTML += `<span class="player-meta-tag">${player.region}</span>`;
+            metaHTML += `<span class="player-meta-tag">${escapeHTML(player.region)}</span>`;
         }
 
         // Сбор и отображение объединенного тира в модальном окне
@@ -316,6 +344,8 @@ function openProfile(idx, filteredPlayersJSON) {
                 metaHTML += getMetaTierTag(currentTier, ret);
             }
         }
+
+        metaHTML += profileLinksHTML(player);
 
         const modalMeta = document.getElementById('modalPlayerMeta');
         if (modalMeta) {
