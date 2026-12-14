@@ -1,0 +1,92 @@
+/* Окно профиля игрока (js/profile.js). Цвета - из переменных темы style.css, цвет тира приходит из данных. */
+
+.prf-card {
+    position: relative; max-width: 520px; width: calc(100% - 24px);
+    max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+    overflow-y: auto; overscroll-behavior: contain; padding: 22px 18px 20px;
+}
+.prf-card:focus { outline: none; }
+.prf-close { position: absolute; top: 12px; right: 12px; z-index: 3; }
+
+/* ---------- шапка: скин слева, справа ник, звания, теги ---------- */
+.prf-hero { display: flex; align-items: center; gap: 14px; padding-right: 44px; }
+.prf-skin {
+    flex: 0 0 116px; width: 116px; aspect-ratio: 206 / 169; border-radius: 18px; overflow: hidden;
+    display: flex; align-items: flex-end; justify-content: center;
+    background: radial-gradient(120% 100% at 50% 0%, rgba(255, 201, 71, .28), rgba(255, 201, 71, .06) 70%), var(--sidebar-item);
+    border: 1px solid var(--border-color);
+}
+.prf-skin img { display: block; width: 100%; height: auto; }
+.prf-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.prf-name { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 800; color: var(--text-main); overflow-wrap: anywhere; }
+.prf-titles, .prf-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.prf-title {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700; border: 1px solid var(--border-color);
+    background: var(--sidebar-item); color: var(--text-main);
+}
+.prf-title-icon { display: inline-flex; }
+.prf-title-owner { color: #ffc947; border-color: rgba(255, 201, 71, .55); background: rgba(255, 201, 71, .12); }
+.prf-title-tester { color: #5cc8ff; border-color: rgba(92, 200, 255, .45); background: rgba(92, 200, 255, .1); }
+.prf-r { color: #ff4a4a; font-weight: 800; margin-right: 2px; }
+.prf-avg { font-weight: 800; }
+
+/* ---------- плитки: место, очки ---------- */
+.prf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 18px; }
+.prf-stat { padding: 12px 8px; border-radius: 14px; text-align: center; background: var(--sidebar-item); border: 1px solid var(--border-color); }
+.prf-stat-value { font-size: 20px; font-weight: 800; color: var(--text-main); }
+.prf-stat-label { margin-top: 2px; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); }
+
+/* ---------- ранги ---------- */
+.prf-group { margin-top: 20px; }
+.prf-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.prf-group-title { margin: 0; font-size: 13px; letter-spacing: .7px; text-transform: uppercase; color: var(--accent); }
+.prf-group-total { font-size: 12.5px; color: var(--text-muted); }
+
+.prf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.prf-tile {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    min-width: 0; padding: 10px 4px 8px; border-radius: 14px; text-align: center;
+    background: var(--tb, var(--sidebar-item)); border: 1px solid var(--tl, var(--border-color));
+}
+.prf-tile-icon { width: 30px; height: 30px; object-fit: contain; }
+span.prf-tile-icon:empty { display: none; }
+.prf-tile-tier { font-size: 16px; font-weight: 800; line-height: 1.1; color: var(--tc, var(--text-muted)); }
+.prf-tile-kit { max-width: 100%; font-size: 10.5px; line-height: 1.2; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prf-tile-empty { opacity: .5; }
+.prf-tile-retired { opacity: .72; }
+.prf-tile-r { position: absolute; top: 5px; right: 7px; margin: 0; font-size: 11px; }
+
+/* ---------- кнопки внизу ---------- */
+.prf-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 22px; }
+.prf-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 46px; padding: 0 16px; border-radius: 14px; cursor: pointer; text-decoration: none;
+    background: var(--sidebar-item); color: var(--text-main); border: 1px solid var(--border-color);
+    font: inherit; font-size: 14px; font-weight: 700;
+}
+.prf-btn:hover, .prf-btn:focus-visible { border-color: var(--accent); }
+.prf-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.prf-btn.active { border-color: var(--accent); color: var(--accent); }
+.prf-btn-icon { width: 46px; padding: 0; }
+.prf-btn-youtube { color: #ff4040; }
+.prf-btn-telegram { color: #35a8e6; }
+.prf-btn-wide { flex: 1 1 150px; }
+.prf-btn-ok { color: #2fbf71; border-color: #2fbf71; }
+.prf-btn-ico { display: inline-flex; }
+
+.prf-history { margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--sidebar-item); border: 1px solid var(--border-color); max-height: 320px; overflow-y: auto; }
+.prf-history[hidden] { display: none; }
+
+@media (max-width: 420px) {
+    .prf-card { padding: 20px 14px 18px; }
+    .prf-skin { flex-basis: 96px; width: 96px; border-radius: 16px; }
+    .prf-name { font-size: 21px; }
+    .prf-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 7px; }
+    .prf-tile-tier { font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .prf-btn { transition: none; }
+}
