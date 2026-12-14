@@ -322,7 +322,37 @@ function openGameProfileByName(playerName) {
     showGameProfile(found);
 }
 
+// Группа "Мини-игры" для окна профиля. force=false: если у игрока нет ни одной оценки в мини-играх,
+// группа не показывается (чтобы в профиле не висел пустой блок).
+window.getGameProfileGroups = function (playerName, force) {
+    if (!Array.isArray(eloPlayers) || typeof miniGames === 'undefined' || !miniGames.length) return [];
+    const found = eloPlayers.find(p => p.name && p.name.toLowerCase() === String(playerName).toLowerCase());
+    if (!found) return [];
+    const view = toGameView(found);
+    const icons = (typeof gameImages !== 'undefined') ? gameImages : {};
+    const colors = (typeof tierColors !== 'undefined') ? tierColors : {};
+    const rows = miniGames.map(game => {
+        const rating = getKitRating(view, game);
+        return { kit: game, tier: rating.tier, retired: rating.retired, icon: icons[game] || '', color: colors[rating.tier] || '',
+            note: rating.elo !== null ? formatElo(rating) + ' Elo' : '' };
+    });
+    if (!force && !rows.some(r => r.tier && r.tier !== 'Unranked')) return [];
+    return [{ id: 'games', title: 'Мини-игры', total: calcOverallElo(view, miniGames) + ' Elo', rows }];
+};
+
 function showGameProfile(player) {
+    // Новое окно профиля: ранги по китам (если игрок есть в PTS) и мини-игры в одном окне
+    if (window.Profile && typeof window.Profile.show === 'function') {
+        const kitsView = (window.PTS && window.PTS.getProfileView) ? window.PTS.getProfileView(player.name) : null;
+        const view = kitsView || {
+            name: player.name, region: player.region || '', skin: skinSrcFor(player), skinCustom: !!player.skin,
+            avgTier: 'Unranked', avgColor: '', avgRetired: false, links: {}, historyHTML: '', groups: [],
+            stats: [{ label: 'Elo', value: String(calcOverallElo(toGameView(player), (typeof miniGames !== 'undefined') ? miniGames : [])) }]
+        };
+        view.groups = view.groups.filter(g => g.id !== 'games').concat(window.getGameProfileGroups(player.name, true));
+        window.Profile.show(view);
+        return;
+    }
     const view = toGameView(player);
     const games = (typeof miniGames !== 'undefined') ? miniGames : [];
     document.getElementById('modalPlayerName').textContent = player.name;
@@ -342,6 +372,7 @@ function showGameProfile(player) {
 
 // Закрытие модального окна профиля
 function closeModal() {
+    if (window.Profile) window.Profile.close();
     const modal = document.getElementById('profileModal');
     if (modal) modal.classList.remove('active');
 }
@@ -850,7 +881,7 @@ function openPlayerFromRoute(name) {
         return false;
     };
     if (tryOpen()) return;
-    const timer = setInterval(() => { if (tryOpen() || attempts >= 20) clearInterval(timer); }, 300);
+    const timer = setInterval(() => { if (tryOpen() || attempts >= 200) clearInterval(timer); }, 300);   // до минуты: бесплатный Render просыпается долго
 }
 
 function applyRoute() {
