@@ -304,6 +304,63 @@ function profileLinksHTML(player) {
     }).join('');
 }
 
+// Данные для окна профиля (js/profile.js). Всё, что считает рейтинг PTS, считается здесь,
+// окно профиля только рисует готовое.
+function profilePlace(player) {
+    const kits = (typeof maintiers !== 'undefined') ? maintiers : [];
+    const board = (Array.isArray(players) ? players : []).filter(p =>
+        KIT_REGION_CODES.includes(p.region) && kits.some(kit => getCleanTier(p, kit) !== 'Unranked'));
+    board.sort((a, b) => (calcPoints(b, kits) - calcPoints(a, kits)) || a.name.localeCompare(b.name));
+    const index = board.findIndex(p => p.name === player.name);
+    return index >= 0 ? index + 1 : null;
+}
+
+function buildProfileView(player) {
+    const mainKits = (typeof maintiers !== 'undefined') ? maintiers : [];
+    const subKits = (typeof subtiers !== 'undefined') ? subtiers : [];
+    const colors = (typeof tierColors !== 'undefined') ? tierColors : {};
+    const pts = (typeof tierPoints !== 'undefined') ? tierPoints : {};
+    const icons = (typeof kitImages !== 'undefined') ? kitImages : {};
+    const rows = kits => kits.map(kit => {
+        const tier = getCleanTier(player, kit);
+        return { kit, tier, retired: isKitRetired(player, kit), icon: icons[kit] || '', color: colors[tier] || '', note: (pts[tier] || 0) + ' PTS' };
+    });
+    const mainPts = calcPoints(player, mainKits);
+    const subPts = calcPoints(player, subKits);
+    const place = profilePlace(player);
+    const avg = calcAverageTier(player);
+    const links = {};
+    ['youtube', 'telegram'].forEach(kind => {
+        const href = safeProfileLink(kind, player.links && player.links[kind]);
+        if (href) links[kind] = href;
+    });
+    return {
+        name: player.name,
+        region: player.region || '',
+        skin: skinSrcFor(player),
+        skinCustom: !!player.skin,
+        avgTier: avg,
+        avgColor: colors[avg] || '',
+        avgRetired: hasAnyRetiredKit(player),
+        stats: [
+            { label: 'Место', value: place ? '#' + place : '—' },
+            { label: 'Очки', value: String(mainPts) },
+            { label: 'Sub', value: String(subPts) }
+        ],
+        groups: [
+            { id: 'main', title: 'Main', total: mainPts + ' PTS', rows: rows(mainKits) },
+            { id: 'sub', title: 'Sub', total: subPts + ' PTS', rows: rows(subKits) }
+        ],
+        links,
+        historyHTML: renderDuelsList(player.matchHistory, { showKit: true })
+    };
+}
+
+function getProfileView(name) {
+    const found = (Array.isArray(players) ? players : []).find(p => p.name && p.name.toLowerCase() === String(name).toLowerCase());
+    return found ? buildProfileView(found) : null;
+}
+
 // Открытие детального профиля игрока в модальном окне
 function openProfile(idx, filteredPlayersJSON) {
     try {
@@ -318,6 +375,15 @@ function openProfile(idx, filteredPlayersJSON) {
         const localFiltered = JSON.parse(decodeURIComponent(filteredPlayersJSON));
         const player = localFiltered[idx];
         if (!player) return;
+
+        // Новое окно профиля (js/profile.js). Старая разметка ниже - запасной вариант на случай,
+        // если файл profile.js не загрузился.
+        if (window.Profile && typeof window.Profile.show === 'function') {
+            const view = buildProfileView(player);
+            if (typeof window.getGameProfileGroups === 'function') view.groups.push(...window.getGameProfileGroups(player.name));
+            window.Profile.show(view);
+            return;
+        }
         
         const modalName = document.getElementById('modalPlayerName');
         if (modalName) modalName.textContent = player.name;
@@ -924,6 +990,7 @@ return {
     renderPlayers,
     openProfile,
     openProfileByName,
+    getProfileView,
     calcPoints,
     calcAverageTier,
     hasAnyRetiredKit,
