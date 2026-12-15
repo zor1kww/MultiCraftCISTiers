@@ -1,0 +1,15 @@
+/* Вкладка "Дуэли": рамка карточки по итогу матча и порядок тумблеров. */
+
+/* Тумблеры друг под другом: сверху "Высокие результаты", ниже "Квалификация" */
+.duels-toggles { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+/* Карточка: зелёная рамка у победы, красная у поражения (раньше полоса слева была всегда зелёной) */
+.duel-card.duel-card-win { border-color: rgba(74, 222, 128, .45); }
+.duel-card.duel-card-win::before { background: #4ade80; }
+.duel-card.duel-card-loss { border-color: rgba(255, 71, 71, .6); }
+.duel-card.duel-card-loss::before { background: #ff4747; }
+
+/* "игрок счёт соперник" одной строкой, ниже переход ранга */
+.duel-card-main { justify-content: flex-start; gap: 6px 10px; }
+.duel-card-change { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; }
+.duel-card-arrow { color: var(--text-muted); }
