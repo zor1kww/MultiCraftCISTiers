@@ -41,7 +41,10 @@
 /* ---------- ранги ---------- */
 .prf-group { margin-top: 20px; }
 .prf-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.prf-group-title { margin: 0; font-size: 13px; letter-spacing: .7px; text-transform: uppercase; color: var(--accent); }
+.prf-group-title { margin: 0; font-size: 13px; letter-spacing: .7px; text-transform: uppercase; }
+.prf-group-accent { color: var(--accent); }
+.prf-group-white { color: #ffffff; }
+[data-theme="light"] .prf-group-white, :root:not([data-theme="dark"]) .prf-group-white { color: var(--text-main); }
 .prf-group-total { font-size: 12.5px; color: var(--text-muted); }
 
 .prf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
@@ -56,7 +59,7 @@ span.prf-tile-icon:empty { display: none; }
 .prf-tile-kit { max-width: 100%; font-size: 10.5px; line-height: 1.2; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prf-tile-empty { opacity: .5; }
 .prf-tile-retired { opacity: .72; }
-.prf-tile-r { position: absolute; top: 5px; right: 7px; margin: 0; font-size: 11px; }
+
 
 /* ---------- кнопки внизу ---------- */
 .prf-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 22px; }
@@ -76,7 +79,8 @@ span.prf-tile-icon:empty { display: none; }
 .prf-btn-ok { color: #2fbf71; border-color: #2fbf71; }
 .prf-btn-ico { display: inline-flex; }
 
-.prf-history { margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--sidebar-item); border: 1px solid var(--border-color); max-height: 320px; overflow-y: auto; }
+.prf-history { margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--sidebar-item); border: 1px solid var(--border-color); max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.prf-history .duel-row { margin: 0; }
 .prf-history[hidden] { display: none; }
 
 @media (max-width: 420px) {
