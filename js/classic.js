@@ -344,8 +344,8 @@ function buildProfileView(player) {
         avgRetired: hasAnyRetiredKit(player),
         stats: [
             { label: 'Место', value: place ? '#' + place : '—' },
-            { label: 'Очки', value: String(mainPts) },
-            { label: 'Sub', value: String(subPts) }
+            { label: 'MAIN', value: String(mainPts) },
+            { label: 'SUB', value: String(subPts) }
         ],
         groups: [
             { id: 'main', title: 'Main', total: mainPts + ' PTS', rows: rows(mainKits) },
@@ -796,6 +796,19 @@ function isHighResultDuel(d) {
     return HIGH_RESULT_TIERS.includes(cleanDuelTier(d.tierAfter));
 }
 
+// Квалификация (фильтр вкладки "Дуэли"): полученный ранг от LT5 до MT3, то есть всё, что ниже HT3.
+const QUAL_RESULT_TIERS = TIER_ORDER.slice(TIER_ORDER.indexOf('HT3') + 1);
+function isQualResultDuel(d) {
+    return QUAL_RESULT_TIERS.includes(cleanDuelTier(d.tierAfter));
+}
+
+// Победа тестируемого: по явному полю winner, а если его нет - по счёту.
+function duelWon(e) {
+    if (e.winner === 'player') return true;
+    if (e.winner === 'opponent') return false;
+    return Number(e.scorePlayer) > Number(e.scoreOpponent);
+}
+
 function duelEsc(v) {
     return String(v === undefined || v === null ? '' : v)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -817,29 +830,35 @@ function duelTierChip(tier) {
     return `<span class="duel-chip" style="color:${color};border-color:${color}66;background:${color}1a;">${duelEsc(t)}</span>`;
 }
 
-// Карточка результата теста: кит и дата, игрок, смена ранга, счёт и соперник.
+// Карточка результата теста: кит и дата, "игрок счёт соперник" и переход ранга (всегда, даже
+// если ранг не изменился, например HT4 -> HT4). Рамка зелёная у победы и красная у поражения.
+function duelTierText(tier) {
+    const t = cleanDuelTier(tier) || 'Unranked';
+    const color = (typeof tierColors !== 'undefined' && tierColors[t]) || 'var(--text-muted)';
+    return { t, color };
+}
+
 function duelCardHTML(rawEntry) {
     const e = normalizeDuelEntry(rawEntry);
     const name = e.playerName !== undefined ? e.playerName : e.name;
     const kitIcon = (typeof kitImages !== 'undefined' && kitImages[e.kit]) || '';
-    const high = isHighResultDuel(e);
-    const badges = [
-        isQualificationDuel(e) ? '<span class="duel-badge duel-badge-qual">Квалификация</span>' : '',
-        high ? '<span class="duel-badge duel-badge-high">Высокий результат</span>' : ''
-    ].join('');
-    return `<article class="duel-card${high ? ' duel-card-high' : ''}">
+    const won = duelWon(e);
+    const before = duelTierText(e.tierBefore);
+    const after = duelTierText(e.tierAfter || e.tierBefore);
+    return `<article class="duel-card ${won ? 'duel-card-win' : 'duel-card-loss'}">
         <div class="duel-card-head">
             <span class="duel-card-kit"><img src="${duelEsc(kitIcon)}" alt="" onerror="this.style.display='none';"><span>${duelEsc(e.kit)}</span></span>
             <span class="duel-card-date">${duelDateLabel(e.date)}</span>
         </div>
         <div class="duel-card-main">
             <button type="button" class="duel-card-player" onclick="${duelProfileClick(name)}">${duelEsc(name)}</button>
-            <div class="duel-card-change">${duelTierChip(e.tierBefore)}<span class="duel-card-arrow">→</span>${duelTierChip(e.tierAfter)}</div>
-        </div>
-        <div class="duel-card-foot">
             <span class="duel-card-score">${duelEsc(e.scorePlayer)}:${duelEsc(e.scoreOpponent)}</span>
-            <span class="duel-card-vs">против <button type="button" class="duel-card-opp" onclick="${duelProfileClick(e.opponent)}">${duelEsc(e.opponent)}</button></span>
-            ${badges}
+            <button type="button" class="duel-card-opp" onclick="${duelProfileClick(e.opponent)}">${duelEsc(e.opponent)}</button>
+        </div>
+        <div class="duel-card-change">
+            <span style="color:${before.color};">${duelEsc(before.t)}</span>
+            <span class="duel-card-arrow">→</span>
+            <span style="color:${after.color};font-weight:700;">${duelEsc(after.t)}</span>
         </div>
     </article>`;
 }
@@ -849,6 +868,15 @@ function getPromotionDuels() {
     return collectGlobalDuels()
         .filter(isPromotionDuel)
         .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+
+// Вкладка "Дуэли": все результаты тиртестов. Чтобы вернуть прежний режим "только повышения
+// рангов", поставьте true.
+const DUELS_ONLY_PROMOTIONS = false;
+
+function getTabDuels() {
+    if (DUELS_ONLY_PROMOTIONS) return getPromotionDuels();
+    return collectGlobalDuels().sort((x, y) => (y.date || '').localeCompare(x.date || ''));
 }
 
 // Главная: три недавних повышения.
@@ -861,8 +889,8 @@ function renderHomeRecentDuels() {
         : '<div class="home-empty">Пока нет повышений</div>';
 }
 
-// Вкладка "Дуэли": результаты тиртестов (повышения рангов) с поиском игрока,
-// фильтром по киту и переключателями "Квалификация" / "Высокие результаты".
+// Вкладка "Дуэли": результаты тиртестов с поиском игрока, фильтром по киту и тумблерами
+// "Высокие результаты" (HT3-HT1) / "Квалификация" (LT5-MT3) по полученному рангу.
 function renderGlobalDuels() {
     const container = document.getElementById('globalDuelsList');
     if (!container) return;
@@ -871,7 +899,7 @@ function renderGlobalDuels() {
     const search = (searchInput ? searchInput.value : '').trim().toLowerCase();
     const kitFilter = window.currentDuelsKitFilter || 'all';
 
-    let duels = getPromotionDuels();
+    let duels = getTabDuels();
 
     if (kitFilter === 'main-all') {
         const mainKits = (typeof maintiers !== 'undefined') ? maintiers : [];
@@ -884,8 +912,12 @@ function renderGlobalDuels() {
     }
     const qualToggle = document.getElementById('duelsQualToggle');
     const highToggle = document.getElementById('duelsHighToggle');
-    if (qualToggle && qualToggle.checked) duels = duels.filter(isQualificationDuel);
-    if (highToggle && highToggle.checked) duels = duels.filter(isHighResultDuel);
+    // Включён один тумблер - только его диапазон; включены оба - показываем и то и другое.
+    const wantHigh = !!(highToggle && highToggle.checked);
+    const wantQual = !!(qualToggle && qualToggle.checked);
+    if (wantHigh && !wantQual) duels = duels.filter(isHighResultDuel);
+    else if (wantQual && !wantHigh) duels = duels.filter(isQualResultDuel);
+    else if (wantHigh && wantQual) duels = duels.filter(d => isHighResultDuel(d) || isQualResultDuel(d));
     if (search) {
         duels = duels.filter(d =>
             String(d.playerName).toLowerCase().includes(search) ||
