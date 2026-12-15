@@ -102,14 +102,15 @@
             el('img', { src: view.skin || '', alt: '', decoding: 'async', 'data-skin': view.skinCustom ? 'custom' : 'default' }));
         const titles = titlesFor(view.name).map(titleChip);
         const tags = [];
-        if (view.region) tags.push(el('span', { class: 'player-meta-tag', text: view.region }));
         if (view.avgTier && view.avgTier !== 'Unranked') {
             const style = view.avgColor ? `color:${view.avgColor};border-color:${view.avgColor}55;background:${view.avgColor}14;` : '';
             const tag = el('span', { class: 'player-meta-tag prf-avg', style });
+            // Красная R только у общего среднего ранга; у отдельных китов R того же цвета, что и ранг
             if (view.avgRetired) tag.append(el('span', { class: 'prf-r', text: 'R' }));
             tag.append(view.avgTier);
             tags.push(tag);
         }
+        if (view.region) tags.push(el('span', { class: 'player-meta-tag', text: view.region }));
         return el('header', { class: 'prf-hero' },
             skin,
             el('div', { class: 'prf-id' },
@@ -130,17 +131,28 @@
         const ranked = row.tier && row.tier !== 'Unranked';
         const style = ranked && row.color ? `--tc:${row.color};--tb:${tint(row.color, '1f')};--tl:${tint(row.color, '55')};` : '';
         const label = row.kit + ': ' + (ranked ? row.tier + (row.retired ? ' (Retired)' : '') + (row.note ? ', ' + row.note : '') : 'нет ранга');
+        const tierText = ranked ? (row.retired ? 'R' + row.tier : row.tier) : '—';
         return el('div', { class: 'prf-tile' + (ranked ? '' : ' prf-tile-empty') + (row.retired ? ' prf-tile-retired' : ''), style, title: label, 'aria-label': label, role: 'img' },
-            row.retired ? el('span', { class: 'prf-r prf-tile-r', text: 'R', 'aria-hidden': 'true' }) : null,
             row.icon ? el('img', { class: 'prf-tile-icon', src: row.icon, alt: '', loading: 'lazy', onerror: e => { e.target.style.visibility = 'hidden'; } }) : el('span', { class: 'prf-tile-icon' }),
-            el('span', { class: 'prf-tile-tier', text: ranked ? row.tier : '—' }),
+            el('span', { class: 'prf-tile-tier', text: tierText }),
             el('span', { class: 'prf-tile-kit', text: row.kit }));
+    }
+
+    function groupTitle(g) {
+        // "MAIN" и "SUB" - цветом акцента, "TIERS" - белым; мини-игры - обычным заголовком
+        if (g.id === 'main' || g.id === 'sub') {
+            const head = g.id === 'main' ? 'MAIN' : 'SUB';
+            return el('h3', { class: 'prf-group-title' },
+                el('span', { class: 'prf-group-accent', text: head }),
+                el('span', { class: 'prf-group-white', text: 'TIERS' }));
+        }
+        return el('h3', { class: 'prf-group-title', text: g.title });
     }
 
     function group(g) {
         return el('section', { class: 'prf-group', 'data-group': g.id },
             el('div', { class: 'prf-group-head' },
-                el('h3', { class: 'prf-group-title', text: g.title }),
+                groupTitle(g),
                 el('span', { class: 'prf-group-total', text: g.total || '' })),
             el('div', { class: 'prf-grid' }, g.rows.map(tile)));
     }
@@ -159,7 +171,7 @@
 
         if (view.historyHTML) {
             const panel = el('div', { class: 'prf-history', id: 'prfHistory', hidden: true });
-            panel.innerHTML = view.historyHTML;            // собран classic.js (renderDuelsList), значения там экранируются
+            panel.innerHTML = view.historyHTML;            // строки дуэлей получают отступы из prf-history (CSS)            // собран classic.js (renderDuelsList), значения там экранируются
             const toggle = el('button', { class: 'prf-btn prf-btn-wide', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'prfHistory' },
                 el('span', { class: 'prf-btn-ico', html: ICONS.history }), el('span', { class: 'prf-btn-text', text: 'История тиров' }));
             toggle.addEventListener('click', () => {
