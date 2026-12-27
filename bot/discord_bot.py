@@ -42,6 +42,7 @@ import export
 import handlers
 import pts_backup
 import pts_migration
+import pts_restore
 
 try:
     import tiertest
@@ -308,6 +309,8 @@ def run():
     pts_migration.run_from_env(conn)
     # Резервная копия PTS/эло: PTS_BACKUP=create (см. pts_backup.py).
     pts_backup.run_from_env(conn)
+    # Откат из копии: PTS_RESTORE=... (см. pts_restore.py).
+    pts_restore.run_from_env(conn)
 
     client = RelayClient(conn, relay_channel_id)
     client.run(DISCORD_TOKEN)
