@@ -40,6 +40,7 @@ import api_snapshot
 import db
 import export
 import handlers
+import pts_backup
 import pts_migration
 
 try:
@@ -305,6 +306,8 @@ def run():
     db.init_schema(conn)  # CREATE ... IF NOT EXISTS - безопасно повторять
     # Разовый перенос PTS из players.js: PTS_MIGRATE=report|apply (без переменной - ничего).
     pts_migration.run_from_env(conn)
+    # Резервная копия PTS/эло: PTS_BACKUP=create (см. pts_backup.py).
+    pts_backup.run_from_env(conn)
 
     client = RelayClient(conn, relay_channel_id)
     client.run(DISCORD_TOKEN)
