@@ -51,7 +51,7 @@ except Exception as _e:  # noqa: BLE001
     tiertest = None
     print(f"[discord] tiertest не подключён: {_e}")
 from relay_bot_core import extract_texts, process_message
-from relay_parser import RelaysdfgdsfParser
+from relay_parser import RelayParser
 
 # Публикация итогов в Telegram необязательна: если модуль не подключился,
 # бот работает как раньше, просто без постов.
