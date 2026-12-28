@@ -70,6 +70,8 @@ def apply_restore(conn, stamp: str, marker: str, plan: dict) -> None:
             n = conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
             if n != plan[table][1]:
                 raise RestoreError(f"{table}: восстановлено {n} строк из {plan[table][1]}")
+        # После отката Elo при следующем включении заново заполняется из PTS.
+        conn.execute("DELETE FROM settings WHERE key = 'elo_kits_seeded'")
         conn.execute(
             "INSERT INTO settings (key, value) VALUES (?, ?)",
             (marker, datetime.now(timezone.utc).isoformat()),
