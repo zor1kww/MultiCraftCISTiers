@@ -40,6 +40,7 @@ import api_snapshot
 import db
 import export
 import handlers
+import kits_elo
 import pts_backup
 import pts_migration
 import pts_restore
@@ -311,6 +312,8 @@ def run():
     pts_backup.run_from_env(conn)
     # Откат из копии: PTS_RESTORE=... (см. pts_restore.py).
     pts_restore.run_from_env(conn)
+    # Elo для китов: ELO_KITS=on (см. kits_elo.py).
+    kits_elo.run_from_env(conn)
 
     client = RelayClient(conn, relay_channel_id)
     client.run(DISCORD_TOKEN)
