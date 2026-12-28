@@ -11,6 +11,7 @@ from typing import Optional
 
 import db
 import elo
+import kits_elo
 from handlers import ALLOWED_REGIONS
 
 # Киты, по которым панель предлагает править эло (как maintiers + subtiers
@@ -164,6 +165,8 @@ def set_player_elo(conn, admin: str, player_id: int, kit: str, value: float) -> 
     previous = db.get_elo(conn, player_id, kit)
     db.upsert_elo(conn, player_id, kit, float(value))
     conn.commit()
+    if kits_elo.active(conn):
+        kits_elo.sync_tier(conn, player_id, kit, played=False)
     log_action(conn, admin, "set_elo", f"{_name(conn, player_id)} / {kit}: {previous:g} -> {value:g}")
     return previous, float(value)
 
@@ -171,10 +174,15 @@ def set_player_elo(conn, admin: str, player_id: int, kit: str, value: float) -> 
 def reset_player_elo(conn, admin: str, player_id: int, kit: str) -> tuple:
     """Сбрасывает эло на ките до стартовых 1000 (HT5)."""
     previous = db.get_elo(conn, player_id, kit)
-    db.upsert_elo(conn, player_id, kit, float(START_ELO))
+    value = float(START_ELO)
+    if kits_elo.active(conn):
+        row = conn.execute("SELECT tier FROM pts_ratings WHERE player_id = ? AND kit = ?", (player_id, kit)).fetchone()
+        if row is not None:
+            value = kits_elo.start_elo(row["tier"])   # начало текущего ранга
+    db.upsert_elo(conn, player_id, kit, value)
     conn.commit()
-    log_action(conn, admin, "reset_elo", f"{_name(conn, player_id)} / {kit}: {previous:g} -> {START_ELO}")
-    return previous, float(START_ELO)
+    log_action(conn, admin, "reset_elo", f"{_name(conn, player_id)} / {kit}: {previous:g} -> {value:g}")
+    return previous, value
 
 
 def set_region(conn, admin: str, player_id: int, region: Optional[str]) -> Optional[str]:
@@ -254,6 +262,9 @@ def void_match(conn, admin: str, match_id: int) -> str:
     db.upsert_elo(conn, loser_id, kit, d["loser_before"])
     conn.execute("UPDATE matches SET status = 'cancelled' WHERE id = ?", (match_id,))
     conn.commit()
+    if kits_elo.active(conn):
+        for pid in (winner_id, loser_id):
+            kits_elo.sync_tier(conn, pid, kit, played=False)
     msg = (f"дуэль #{match_id} ({kit}) аннулирована: {d['winner']} {now_winner:g} -> {d['winner_before']:g}, "
            f"{d['loser']} {now_loser:g} -> {d['loser_before']:g}")
     log_action(conn, admin, "void_match", msg)
