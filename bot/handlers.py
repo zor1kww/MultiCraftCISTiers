@@ -18,6 +18,7 @@ from typing import Optional
 
 import accounts
 import db
+import kits_elo
 import link_auth
 from relay_parser import (
     DeviceSet, DuelStarted, LinkConfirm, PlayerConnected, RetireChange, PlayerDied, PlayerDisconnected,
@@ -79,6 +80,8 @@ def handle_event(conn, event) -> Outcome:
     if isinstance(event, PlayerRestored):
         return _handle_player_restored(conn, event)
     if isinstance(event, TierTestRequested):
+        if kits_elo.active(conn):
+            return Outcome("tiertest_disabled", {"player": event.player, "kit": event.kit})
         code, detail = tiertest.start_tiertest(conn, event.player, event.kit)
         return Outcome(code, detail)
     if isinstance(event, RetireChange):
@@ -142,7 +145,10 @@ def _handle_duel_started(conn, event: DuelStarted) -> Outcome:
 
     # Старая Elo-дуэль: матч не создаём. Остаются только дуэли тиртеста (раунды считаются).
     kit = _canonical_kit(event.kit)
-    if not _is_tiertest_duel(conn, player_a_id, player_b_id, kit):
+    if kits_elo.active(conn):
+        if kit not in tiertest.C.ALL_KITS:
+            return Outcome("ignored_unknown_kit", {"kit": event.kit})
+    elif not _is_tiertest_duel(conn, player_a_id, player_b_id, kit):
         return Outcome("ignored_elo_duel", {"kit": event.kit, "canonical_kit": kit,
                                             "player_a": event.player_a, "player_b": event.player_b})
 
@@ -187,6 +193,10 @@ def _handle_player_died(conn, event: PlayerDied) -> Outcome:
     }
     # Раунд засчитывается в активные тиртесты (только смерти; тайм-ауты не считаются).
     # Сбой тиртеста не должен ломать обработку дуэли.
+    if kits_elo.active(conn):
+        for pid in (winner_id, player_id):
+            kits_elo.sync_tier(conn, pid, match["kit"], played=True)
+        return Outcome("match_finished", detail)
     try:
         tt_events = tiertest.on_round(conn, match["kit"], winner_id, player_id)
         if tt_events:
@@ -331,6 +341,9 @@ def sweep_expired_timers(conn) -> list:
         loser_id = timer_row["player_id"]
         result = db.finish_match(conn, match["id"], loser_player_id=loser_id, end_reason="timeout")
         winner_id = db.get_opponent_id(match, loser_id)
+        if kits_elo.active(conn):
+            for pid in (winner_id, loser_id):
+                kits_elo.sync_tier(conn, pid, match["kit"], played=True)
         outcomes.append(Outcome("match_finished", {
             "match_id": match["id"],
             "kit": match["kit"],
